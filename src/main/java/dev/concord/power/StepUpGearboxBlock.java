@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
@@ -120,9 +122,7 @@ public class StepUpGearboxBlock extends KineticBlock implements dev.concord.bloc
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", rating));
-        out.add(tip("step_up"));
-        out.add(tip("body", inertia, friction));
+    public void card(Card card, ItemStack stack) {
+        card.body(rating, inertia, friction).words(Card.Fact.SPEED, "twice").does(Card.Button.WRENCH, "fast_end");
     }
 }

@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** The creative heat source (no recipe): a set power, or a thermostat's set temperature (HeatSourceBlockEntity). Use it for its screen. */
-public class HeatSourceBlock extends Block implements EntityBlock {
+public class HeatSourceBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<HeatSourceBlock> CODEC = simpleCodec(HeatSourceBlock::new);
 
     public HeatSourceBlock(Properties properties) {
@@ -35,5 +38,10 @@ public class HeatSourceBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl) TestSources.sendView(sp, sl, pos);
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

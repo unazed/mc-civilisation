@@ -3,19 +3,16 @@ package dev.concord.item;
 import dev.concord.block.Wrenchable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.List;
 
 /**
  * The wrench: used on a block it works on (block/Wrenchable), it sets the side its grid picks
@@ -23,7 +20,7 @@ import java.util.List;
  * step the block up and down (a valve, a damper). Held, the grid is drawn on
  * the face looked at (client/WrenchView).
  */
-public class WrenchItem extends Item {
+public class WrenchItem extends Item implements Carded {
     public WrenchItem(Properties properties) {
         super(properties);
     }
@@ -74,7 +71,7 @@ public class WrenchItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("concord.wrench.tip").withStyle(net.minecraft.ChatFormatting.GRAY));
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "wrench_side").does(Card.Button.SNEAK_USE, "wrench_up").does(Card.Button.SNEAK_HIT, "wrench_down");
     }
 }

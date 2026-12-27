@@ -1,13 +1,9 @@
 package dev.concord.power;
 
+import dev.concord.item.Carded;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -21,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * gearbox), which faces an axle comes out of, whether it's a cogwheel, and its numbers for the
  * model. Placing, breaking, loading or unloading one tells {@link Power} to rebuild around it.
  */
-public abstract class KineticBlock extends Block implements EntityBlock {
+public abstract class KineticBlock extends Block implements EntityBlock, Carded {
     public enum Gear { NONE, SMALL, LARGE }
 
     /** How well a part's made: plain, or joinery (chosen timber, iron-bound: stronger, smoother). */
@@ -34,24 +30,6 @@ public abstract class KineticBlock extends Block implements EntityBlock {
 
     protected KineticBlock(Properties properties) {
         super(properties);
-    }
-
-    /** Its tooltip past the name: what it's rated for, how it's used, its numbers. */
-    protected void tips(java.util.List<Component> out) {
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> tooltip, TooltipFlag flag) {
-        java.util.List<Component> out = new java.util.ArrayList<>();
-        tips(out);
-        for (Component c : out) tooltip.add(c.copy().withStyle(ChatFormatting.GRAY));
-    }
-
-    /** A tooltip line, `concord.power.tip.<key>`; numbers go through {@link #num}. */
-    public static Component tip(String key, Object... args) {
-        Object[] a = args.clone();
-        for (int i = 0; i < a.length; i++) if (a[i] instanceof Number n) a[i] = num(n.doubleValue());
-        return Component.translatable("concord.power.tip." + key, a);
     }
 
     /** 0.5, 1200, 100 000: grouped in threes past four digits, up to two decimals, no trailing zeros. */

@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -18,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * the pipes (a liquid one) or flues (a gas one) that are open toward it, on any face. It gives or takes
  * a set flow, or holds a set pressure (sim/flows/Feed); its settings are its screen's (use it).
  */
-public class FeedBlock extends Block implements EntityBlock {
+public class FeedBlock extends Block implements EntityBlock, Carded {
     /** What it is: liquid or gas, source or sink. */
     public enum Kind {
         LIQUID_SOURCE(true, true), LIQUID_SINK(true, false), GAS_SOURCE(false, true), GAS_SINK(false, false);
@@ -75,5 +78,10 @@ public class FeedBlock extends Block implements EntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
         if (!newState.is(this)) changed(level, pos);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

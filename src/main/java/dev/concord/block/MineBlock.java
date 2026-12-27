@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
@@ -29,7 +31,7 @@ import java.util.Optional;
  * it open down to bedrock. It has no room and no working space; its one marked box is itself,
  * which is what makes it one of its settlement's structures. See Mines.
  */
-public class MineBlock extends Block implements ControllerBlock {
+public class MineBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<MineBlock> CODEC = simpleCodec(MineBlock::new);
 
     public MineBlock(Properties properties) {
@@ -92,5 +94,10 @@ public class MineBlock extends Block implements ControllerBlock {
             DebugLog.log(sl.getServer(), "controller", "Mine removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

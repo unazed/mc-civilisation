@@ -1,8 +1,10 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -19,15 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * in the water draw from the chunk's aquifer, which falls
  * as it's drawn and refills by itself. Right-click for its screen.
  */
-public class WellBlock extends Block implements EntityBlock {
-    @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
-        out.add(ConduitBlock.tip("well"));
-        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
-    }
-
+public class WellBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<WellBlock> CODEC = simpleCodec(WellBlock::new);
 
     public WellBlock(Properties properties) {
@@ -60,5 +54,10 @@ public class WellBlock extends Block implements EntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
         if (!newState.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "dug_shaft").does(Card.Button.USE, "screen");
     }
 }

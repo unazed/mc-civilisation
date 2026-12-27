@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
@@ -94,7 +96,7 @@ public class TestLoadBlock extends KineticBlock implements dev.concord.block.Wre
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("load", 0, TestBench.MAX_TORQUE, 0, TestBench.MAX_DRAG));
+    public void card(Card card, ItemStack stack) {
+        card.range(Card.Fact.FRICTION, 0, TestBench.MAX_TORQUE).range(Card.Fact.DRAG, 0, TestBench.MAX_DRAG).does(Card.Button.USE, "screen");
     }
 }

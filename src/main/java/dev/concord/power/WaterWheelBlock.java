@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordRegistry;
 import dev.concord.sim.kinetics.Kinetics;
@@ -129,11 +131,10 @@ public class WaterWheelBlock extends KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("wheel_size", Wheel.MIN, Wheel.MAX, 2 * Wheel.MIN + 1, 2 * Wheel.MAX + 1));
-        out.add(tip("wheel_water"));
-        out.add(tip("wheel_friction", Math.round(WheelBlockEntity.frictionOf(WheelBlockEntity.massOf(Wheel.MIN))),
-                Math.round(WheelBlockEntity.frictionOf(WheelBlockEntity.massOf(Wheel.MAX)))));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "flowing_water").words(Card.Fact.SIZE, "across", 2 * Wheel.MIN + 1, 2 * Wheel.MAX + 1).words(Card.Fact.PADDLES, "ring")
+                .num(Card.Fact.SHEARS, RATING).range(Card.Fact.FRICTION, Math.round(WheelBlockEntity.frictionOf(WheelBlockEntity.massOf(Wheel.MIN))),
+                        Math.round(WheelBlockEntity.frictionOf(WheelBlockEntity.massOf(Wheel.MAX))))
+                .does(Card.Button.USE, "assemble").does(Card.Button.SNEAK_USE, "take_apart");
     }
 }

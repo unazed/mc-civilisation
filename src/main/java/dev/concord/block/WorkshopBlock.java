@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordConfig;
 import dev.concord.data.ConcordData;
@@ -33,7 +35,7 @@ import java.util.Optional;
  * working boundary defaults to whatever part of the room isn't already used, and every machine
  * (a block with recipes) in that space or lining it is one of its stations. See Workshops.
  */
-public class WorkshopBlock extends Block implements ControllerBlock {
+public class WorkshopBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<WorkshopBlock> CODEC = simpleCodec(WorkshopBlock::new);
 
     public WorkshopBlock(Properties properties) {
@@ -89,5 +91,10 @@ public class WorkshopBlock extends Block implements ControllerBlock {
         if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) return InteractionResult.PASS;
         Workshops.sendView(sp, sl, pos);
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

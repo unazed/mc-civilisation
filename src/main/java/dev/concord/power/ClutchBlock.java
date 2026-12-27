@@ -1,5 +1,6 @@
 package dev.concord.power;
 
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordRegistry;
 import dev.concord.sim.kinetics.Kinetics;
@@ -71,15 +72,6 @@ public class ClutchBlock extends KineticBlock implements Coupling {
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("clutch_side"));
-        out.add(tip("clutch_use"));
-        out.add(tip("clutch_slip", CAPACITY));
-        out.add(tip("body", INERTIA, FRICTION));
-    }
-
-    @Override
     public boolean turns() {
         return false;
     }
@@ -131,5 +123,10 @@ public class ClutchBlock extends KineticBlock implements Coupling {
     @Override
     public double capacity() {
         return CAPACITY;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, FRICTION).num(Card.Fact.SLIPS, CAPACITY).does(Card.Button.USE, "clutch");
     }
 }

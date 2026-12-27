@@ -1,11 +1,10 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -13,7 +12,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 
-import java.util.List;
 
 /**
  * A gas burner (the owner's call, 2026-12-10): a firebox for coal gas. It burns what's piped to it
@@ -21,7 +19,7 @@ import java.util.List;
  * as a firebox does; nobody stokes it. Under a tar still it burns only while the still has a run to
  * do. Not part of an oven: a heating wall is that. Its flue and gas pipes join it on any face.
  */
-public class GasBurnerBlock extends Block implements EntityBlock {
+public class GasBurnerBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<GasBurnerBlock> CODEC = simpleCodec(GasBurnerBlock::new);
 
     public GasBurnerBlock(Properties properties) {
@@ -63,7 +61,7 @@ public class GasBurnerBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(dev.concord.steam.BoilerShellBlock.tip("gas_burner"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "gas_and_flue");
     }
 }

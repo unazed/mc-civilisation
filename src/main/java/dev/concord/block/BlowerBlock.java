@@ -1,5 +1,6 @@
 package dev.concord.block;
 
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -87,13 +88,6 @@ public class BlowerBlock extends dev.concord.power.KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("blower", BlowerBlockEntity.HAND_PA, Math.round(BlowerBlockEntity.SHAFT_PA * 60 * 60), Math.round(BlowerBlockEntity.EFFICIENCY * 100)));
-        out.add(tip("body", INERTIA, IDLE));
-    }
-
-    @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                                net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (dev.concord.item.Instruments.reads(stack)) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
@@ -135,5 +129,12 @@ public class BlowerBlock extends dev.concord.power.KineticBlock {
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new BlowerBlockEntity(pos, state);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, IDLE).words(Card.Fact.BY, "hand_or_behind").num(Card.Fact.HAND_PUSH, BlowerBlockEntity.HAND_PA)
+                .words(Card.Fact.SHAFT_PUSH, "at_rpm", BlowerBlockEntity.SHAFT_PA * 60 * 60, 60).num(Card.Fact.EFFICIENCY, BlowerBlockEntity.EFFICIENCY * 100)
+                .does(Card.Button.USE, "crank");
     }
 }

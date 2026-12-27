@@ -1,9 +1,10 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -117,14 +118,6 @@ public class PumpBlock extends dev.concord.power.KineticBlock implements Wrencha
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("pump", dev.concord.sim.flows.Pumping.DISPLACEMENT * 1000, dev.concord.sim.flows.Pumping.LIFT_FULL));
-        out.add(tip("pump_relief", dev.concord.sim.flows.Pumping.RELIEF / 1000));
-        out.add(tip("body", INERTIA, IDLE));
-    }
-
-    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
         super.onPlace(state, level, pos, old, moving);
         if (!old.is(this) || old.getValue(FACING) != state.getValue(FACING)) dev.concord.liquid.Liquids.changed(level, pos);
@@ -146,5 +139,11 @@ public class PumpBlock extends dev.concord.power.KineticBlock implements Wrencha
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new PumpBlockEntity(pos, state);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, IDLE).num(Card.Fact.PER_TURN, dev.concord.sim.flows.Pumping.DISPLACEMENT * 1000).num(Card.Fact.LIFTS, dev.concord.sim.flows.Pumping.LIFT_FULL)
+                .num(Card.Fact.RELIEF, dev.concord.sim.flows.Pumping.RELIEF / 1000).words(Card.Fact.BY, "shaft");
     }
 }

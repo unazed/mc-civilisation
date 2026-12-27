@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.debug.DebugLog;
@@ -32,7 +34,7 @@ import java.util.Optional;
  * into its sides. Its charge is a heat body (TarStillBlockEntity); worked by a stillman, or set to
  * run itself where everything is piped (settlement/TarStills).
  */
-public class TarStillBlock extends Block implements ControllerBlock, EntityBlock {
+public class TarStillBlock extends Block implements ControllerBlock, EntityBlock, Carded {
     public static final MapCodec<TarStillBlock> CODEC = simpleCodec(TarStillBlock::new);
 
     public TarStillBlock(Properties properties) {
@@ -88,5 +90,10 @@ public class TarStillBlock extends Block implements ControllerBlock, EntityBlock
             DebugLog.log(sl.getServer(), "controller", "Tar still removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

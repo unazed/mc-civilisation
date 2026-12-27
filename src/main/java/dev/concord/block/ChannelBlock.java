@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,17 +28,7 @@ import java.util.Map;
  * them dry, too much runs off and can leave them sodden). It holds a little water itself (CAPACITY a
  * block) and spills what's past that. Low enough to walk over.
  */
-public class ChannelBlock extends Block implements Wrenchable {
-    @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
-        out.add(ConduitBlock.tip("channel", CAPACITY, DEPTH * 100));
-        out.add(ConduitBlock.tip("channel_reach", RANGE));
-        out.add(ConduitBlock.tip("channel_end"));
-        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
-    }
-
+public class ChannelBlock extends Block implements Wrenchable, Carded {
     public static final MapCodec<ChannelBlock> CODEC = simpleCodec(ChannelBlock::new);
     /** Whether there's water in it. */
     public static final BooleanProperty WET = BooleanProperty.create("wet");
@@ -172,5 +165,10 @@ public class ChannelBlock extends Block implements Wrenchable {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moved) {
         super.onRemove(state, level, pos, now, moved);
         if (!now.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.HOLDS, "litres_block", CAPACITY).num(Card.Fact.DEPTH, DEPTH * 100).num(Card.Fact.WATERS, RANGE);
     }
 }

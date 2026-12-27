@@ -1,12 +1,12 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-import java.util.List;
 
 /**
  * An offtake (the owner's design, 2026-12-10): set in a coke oven's roof or walls, its opening
@@ -28,7 +27,7 @@ import java.util.List;
  * through it into a pipe on its opening, pushed by its own making; what that can't take flares off
  * its bleeder. Placed facing whoever set it (out of a wall, up from a roof); the wrench turns it.
  */
-public class OfftakeBlock extends Block implements EntityBlock, Wrenchable {
+public class OfftakeBlock extends Block implements EntityBlock, Wrenchable, Carded {
     public static final MapCodec<OfftakeBlock> CODEC = simpleCodec(OfftakeBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
@@ -98,7 +97,7 @@ public class OfftakeBlock extends Block implements EntityBlock, Wrenchable {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(dev.concord.steam.BoilerShellBlock.tip("offtake"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "oven_wall").does(Card.Button.WRENCH, "opening");
     }
 }

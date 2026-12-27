@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
@@ -38,7 +40,7 @@ import java.util.Optional;
  * are its charge. Lit with flint and steel or a torch (Kilns.light); its burn is a heat body
  * (KilnBlockEntity) in its flue's network.
  */
-public class KilnCrownBlock extends Block implements ControllerBlock, EntityBlock {
+public class KilnCrownBlock extends Block implements ControllerBlock, EntityBlock, Carded {
     public static final MapCodec<KilnCrownBlock> CODEC = simpleCodec(KilnCrownBlock::new);
 
     public KilnCrownBlock(Properties properties) {
@@ -135,5 +137,10 @@ public class KilnCrownBlock extends Block implements ControllerBlock, EntityBloc
             DebugLog.log(sl.getServer(), "controller", "Kiln removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

@@ -1,5 +1,8 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * windmill's hub, it turns the mill to face the wind; the cap turning, the drive comes down an
  * upright shaft, out of the bottom of the hub instead of the back.
  */
-public class FantailBlock extends Block {
+public class FantailBlock extends Block implements Carded {
     public static final MapCodec<FantailBlock> CODEC = simpleCodec(FantailBlock::new);
 
     public FantailBlock(Properties properties) {
@@ -47,9 +50,7 @@ public class FantailBlock extends Block {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(KineticBlock.tip("fantail").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
-        tooltip.add(KineticBlock.tip("fantail_drive").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "behind_windmill");
     }
 }

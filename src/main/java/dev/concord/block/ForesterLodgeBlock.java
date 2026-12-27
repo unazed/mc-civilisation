@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
@@ -21,7 +23,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -29,7 +30,7 @@ import java.util.Optional;
  * marking tool within a farm's range, its stands every third block of it from here, each reachable
  * from the top of this block (Forests). Until one is saved, it does nothing.
  */
-public class ForesterLodgeBlock extends Block implements ControllerBlock {
+public class ForesterLodgeBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<ForesterLodgeBlock> CODEC = simpleCodec(ForesterLodgeBlock::new);
 
     public ForesterLodgeBlock(Properties properties) {
@@ -92,5 +93,10 @@ public class ForesterLodgeBlock extends Block implements ControllerBlock {
             DebugLog.log(sl.getServer(), "controller", "Lodge removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

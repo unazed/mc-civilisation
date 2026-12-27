@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * runs along what it's set against; the wrench on a face turns it that way, and sneak-used opens or
  * shuts it.
  */
-public class StopValveBlock extends Block implements Wrenchable {
+public class StopValveBlock extends Block implements Wrenchable, Carded {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
     public static final MapCodec<StopValveBlock> CODEC = simpleCodec(StopValveBlock::new);
@@ -119,8 +122,7 @@ public class StopValveBlock extends Block implements Wrenchable {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(ConduitBlock.tip("stop_valve").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.WRENCH, "run").does(Card.Button.SNEAK_WRENCH, "open_shut");
     }
 }

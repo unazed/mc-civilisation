@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
@@ -44,7 +46,7 @@ import java.util.Optional;
  * its vent; smokes while it burns. Its marked boxes are itself and, once it's been lit, the cells of
  * its charge, which is what a collier stacks again.
  */
-public class ClampStakeBlock extends Block implements ControllerBlock {
+public class ClampStakeBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<ClampStakeBlock> CODEC = simpleCodec(ClampStakeBlock::new);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     private static final VoxelShape SHAPE = box(6, 0, 6, 10, 16, 10);
@@ -160,5 +162,10 @@ public class ClampStakeBlock extends Block implements ControllerBlock {
             DebugLog.log(sl.getServer(), "controller", "Clamp removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

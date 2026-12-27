@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.settlement.Construction;
 import net.minecraft.core.BlockPos;
@@ -20,7 +23,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * A Town Hall accessory where settlement blocks are made, from the stockpiles, once researched.
  * Works only inside a Town Hall's working boundary, and only after the Workbench tech.
  */
-public class WorkbenchBlock extends Block {
+public class WorkbenchBlock extends Block implements Carded {
     public static final MapCodec<WorkbenchBlock> CODEC = simpleCodec(WorkbenchBlock::new);
 
     public WorkbenchBlock(Properties properties) {
@@ -49,5 +52,10 @@ public class WorkbenchBlock extends Block {
             Construction.open(sp, sl, pos);
         }
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

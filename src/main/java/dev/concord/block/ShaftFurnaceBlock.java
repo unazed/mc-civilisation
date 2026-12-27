@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
@@ -36,7 +38,7 @@ import java.util.Optional;
  * on it are its charge; lit with flint and steel or a torch (Smelters.light); tapped at its tuyere.
  * Its smelt is a heat body (ShaftFurnaceBlockEntity) in its flue's network.
  */
-public class ShaftFurnaceBlock extends Block implements ControllerBlock, EntityBlock {
+public class ShaftFurnaceBlock extends Block implements ControllerBlock, EntityBlock, Carded {
     public static final MapCodec<ShaftFurnaceBlock> CODEC = simpleCodec(ShaftFurnaceBlock::new);
 
     public ShaftFurnaceBlock(Properties properties) {
@@ -125,5 +127,10 @@ public class ShaftFurnaceBlock extends Block implements ControllerBlock, EntityB
             DebugLog.log(sl.getServer(), "controller", "Shaft furnace removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

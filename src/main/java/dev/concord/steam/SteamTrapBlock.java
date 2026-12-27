@@ -1,5 +1,8 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * faces, pushed by the steam's pressure. Without one that water's lost. Several on one main share
  * it. The wrench turns which side it drains.
  */
-public class SteamTrapBlock extends Block implements EntityBlock, dev.concord.block.Wrenchable {
+public class SteamTrapBlock extends Block implements EntityBlock, dev.concord.block.Wrenchable, Carded {
     public static final DirectionProperty STEAM = DirectionProperty.create("steam");
     public static final MapCodec<SteamTrapBlock> CODEC = simpleCodec(SteamTrapBlock::new);
     private static final VoxelShape BODY = box(3, 3, 3, 13, 13, 13);
@@ -118,8 +121,7 @@ public class SteamTrapBlock extends Block implements EntityBlock, dev.concord.bl
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("steam_trap"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "on_main").does(Card.Button.WRENCH, "drained");
     }
 }

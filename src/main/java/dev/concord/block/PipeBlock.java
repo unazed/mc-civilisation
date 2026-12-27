@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import dev.concord.sim.flows.PipeMaterial;
@@ -86,17 +88,6 @@ public class PipeBlock extends ConduitBlock {
             if (level.getBlockState(pos.relative(d)).getBlock() instanceof PipeBlock o && !o.reducer()) b = Math.min(b, o.bore());
         }
         return b == Double.MAX_VALUE ? 0.05 : b;
-    }
-
-    /** Bore and material, where it bursts, the heat it stands, what it carries at a brisk 2 m/s, its valve. */
-    @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        double area = Math.PI * bore() * bore() / 4;
-        out.add(tip("pipe_bore", bore() * 1000, net.minecraft.network.chat.Component.translatable("concord.liquid.material." + material.key())));
-        out.add(tip("bursts", Math.round(material.rating(bore()) / 1000)));
-        if (material.limit() < Double.POSITIVE_INFINITY) out.add(tip("fails", Math.round(material.limit() - 273.15)));
-        out.add(tip("carries", Math.round(area * 2 * 1000 * 10) / 10.0));
-        out.add(tip("valve"));
     }
 
     @Override
@@ -196,5 +187,21 @@ public class PipeBlock extends ConduitBlock {
     public static double across(PipeMaterial material, int mm) {
         double px = mm <= 15 ? 2 : mm <= 25 ? 3 : mm <= 40 ? 3.5 : mm <= 50 ? 4 : mm <= 80 ? 5 : mm <= 100 ? 6 : mm <= 150 ? 7.5 : mm <= 200 ? 9 : 11;
         return material == PipeMaterial.WOOD ? px + 2 : px;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        double area = Math.PI * bore() * bore() / 4;
+        card.words(Card.Fact.BORE, "mm", bore() * 1000)
+                .text(Card.Fact.MATERIAL, net.minecraft.network.chat.Component.translatable("concord.liquid.material." + material.key()))
+                .num(Card.Fact.CARRIES, Math.round(area * 2 * 1000 * 10) / 10.0) // at a brisk 2 m/s
+                .num(Card.Fact.BURSTS, Math.round(material.rating(bore()) / 1000))
+                .does(Card.Button.WRENCH, "side").does(Card.Button.SNEAK_WRENCH, "valve");
+        if (material.limit() < Double.POSITIVE_INFINITY) card.num(Card.Fact.FAILS, Math.round(material.limit() - 273.15));
+    }
+
+    @Override
+    public String cardKey() {
+        return "pipe";
     }
 }

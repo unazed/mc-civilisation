@@ -251,6 +251,19 @@ feature's finished, name its test for the owner to run there.
 - **A new structure with a shape gets an example**, and a changed rule that breaks one shows in
   `ExampleTests`.
 
+## Cards: items' hover text (`item/Card`, `client/CardTooltip`)
+
+- The owner's layout (2026-12-27): what it is in a line, what it needs and stands as a label and a value each, then how it's
+  used; the numbers always shown. A block or item implements `Carded` and says its facts from its own constants
+  (`card.num(Card.Fact.SHEARS, RATING)`); `Card.Fact` has their order, names and units, so never `appendHoverText`.
+- Words: `concord.card.<item>` (what it is), `.fact.`, `.button.`, `.value.` and `.does.`; makes of a thing share them (`cardKey`,
+  and "joinery_" and "large_" by name). `concord.card.<item>.more` is what a card's too small for, shown in the journal's index: items as links and figures by name, as in an entry.
+- Raw minerals and what's crushed of them say nothing: a colony may not have read them yet.
+- The journal's index (`sim/Index`, `client/IndexPage`; the owner's layout, 2026-12-27): everything with a card under a few headings,
+  searched by name and by all that's said of it, and what goes with what (`Index.together`). Things not researched are grey with
+  their tech, but read the same. The journal's key over an item (any inventory, JEI's list) opens its page.
+- `CardTests` builds every item's card and fails on a block with no line, a word missing or something the index hasn't got (`-Ptests=everycard`; each card is in the debug log).
+
 ## The journal (`sim/Journal`, `settlement/Journals`, `client/JournalScreen`)
 
 - The owner's ask and layout, 2026-12-11, after GTNH's quest book: what each stepping stone is for. Opened

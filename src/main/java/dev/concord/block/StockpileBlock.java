@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import dev.concord.debug.DebugLog;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordConfig;
@@ -35,7 +37,7 @@ import java.util.Optional;
  * defaults to whatever part of the room isn't already used, and every container lining that
  * space becomes part of the stockpile.
  */
-public class StockpileBlock extends Block implements ControllerBlock {
+public class StockpileBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<StockpileBlock> CODEC = simpleCodec(StockpileBlock::new);
 
     public StockpileBlock(Properties properties) {
@@ -114,5 +116,10 @@ public class StockpileBlock extends Block implements ControllerBlock {
             DebugLog.log(sl.getServer(), "controller", "Stockpile removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

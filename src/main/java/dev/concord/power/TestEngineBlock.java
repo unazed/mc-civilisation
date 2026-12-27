@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
@@ -94,8 +96,7 @@ public class TestEngineBlock extends KineticBlock implements dev.concord.block.W
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("engine", 0, TestBench.MAX_TORQUE, TestBench.MIN_FREE, TestBench.MAX_FREE));
-        out.add(tip("engine_brakes"));
+    public void card(Card card, ItemStack stack) {
+        card.range(Card.Fact.STALL, 0, TestBench.MAX_TORQUE).range(Card.Fact.SPEED, TestBench.MIN_FREE, TestBench.MAX_FREE).does(Card.Button.USE, "screen");
     }
 }

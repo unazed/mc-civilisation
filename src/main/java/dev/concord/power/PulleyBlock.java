@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import dev.concord.sim.kinetics.Rope;
@@ -164,14 +166,6 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("shears", rating));
-        out.add(tip("pulley", Math.round(Rope.capacity(radius(), Rope.STRUNG)), Rope.MAX_SPAN));
-        out.add(tip("pulley_use"));
-        out.add(tip("body", inertia, friction));
-    }
-
-    @Override
     public Tier tier() {
         return tier;
     }
@@ -195,5 +189,16 @@ public class PulleyBlock extends KineticBlock implements Coupling, dev.concord.b
             case Y -> box(1, 5, 1, 15, 11, 15);
             case Z -> box(1, 1, 5, 15, 15, 11);
         };
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(rating, inertia, friction).num(Card.Fact.SPAN, Rope.MAX_SPAN).num(Card.Fact.SLIPS, Math.round(Rope.capacity(radius(), Rope.STRUNG)))
+                .does(Card.Button.SNEAK_WRENCH, "tension");
+    }
+
+    @Override
+    public String cardKey() {
+        return "rope_pulley";
     }
 }

@@ -1,5 +1,8 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,7 +31,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * between its faces, one way; the heat the steam gives up goes into the water leaving it
  * (CondenserPorts). The wrench turns the inlet to the side picked (picked again, in and out swap).
  */
-public class WaterBoxBlock extends Block implements EntityBlock, dev.concord.block.Wrenchable {
+public class WaterBoxBlock extends Block implements EntityBlock, dev.concord.block.Wrenchable, Carded {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
     public static final DirectionProperty INLET = DirectionProperty.create("inlet");
     public static final MapCodec<WaterBoxBlock> CODEC = simpleCodec(WaterBoxBlock::new);
@@ -135,8 +138,7 @@ public class WaterBoxBlock extends Block implements EntityBlock, dev.concord.blo
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("water_box"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "condenser_end").does(Card.Button.USE, "screen").does(Card.Button.WRENCH, "inlet");
     }
 }

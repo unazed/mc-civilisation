@@ -9,6 +9,18 @@ public final class JeiLinks {
     private JeiLinks() {
     }
 
+    /** The item under the mouse in JEI's own list, or null. */
+    public static ItemStack hovered() {
+        var runtime = StructureCategory.runtime;
+        return runtime == null ? null : runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+    }
+
+    /** Whether JEI's search is being typed in. */
+    public static boolean typing() {
+        var runtime = StructureCategory.runtime;
+        return runtime != null && runtime.getIngredientListOverlay().hasKeyboardFocus();
+    }
+
     /** Opens JEI on how an item's made; false when JEI isn't up yet. */
     public static boolean recipe(ItemStack stack) {
         var runtime = StructureCategory.runtime;

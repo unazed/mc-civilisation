@@ -1,5 +1,8 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -18,7 +21,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * engine's push falls to nothing at its speed. The wrench, sneaking, sets that speed: use faster,
  * hit slower (SPEEDS).
  */
-public class GovernorBlock extends Block implements dev.concord.block.Wrenchable {
+public class GovernorBlock extends Block implements dev.concord.block.Wrenchable, Carded {
     public static final int[] SPEEDS = {60, 90, 120, 150, 180, 240};
     public static final IntegerProperty SPEED = IntegerProperty.create("speed", 0, SPEEDS.length - 1);
     public static final MapCodec<GovernorBlock> CODEC = simpleCodec(GovernorBlock::new);
@@ -70,8 +73,7 @@ public class GovernorBlock extends Block implements dev.concord.block.Wrenchable
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("governor", SPEEDS[0], SPEEDS[SPEEDS.length - 1]));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "on_cylinder").range(Card.Fact.SPEED, SPEEDS[0], SPEEDS[SPEEDS.length - 1]).does(Card.Button.SNEAK_WRENCH, "setting");
     }
 }

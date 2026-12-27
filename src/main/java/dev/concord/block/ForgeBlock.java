@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +23,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
  * (ForgeBlockEntity). Inside a Workshop's working space, or lining it, it's one of the workshop's
  * machines, filled and emptied by its workers.
  */
-public class ForgeBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+public class ForgeBlock extends Block implements net.minecraft.world.level.block.EntityBlock, Carded {
     public static final MapCodec<ForgeBlock> CODEC = simpleCodec(ForgeBlock::new);
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -87,5 +89,10 @@ public class ForgeBlock extends Block implements net.minecraft.world.level.block
         }
         if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

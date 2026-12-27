@@ -1,13 +1,13 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -15,13 +15,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
-import java.util.List;
 
 /**
  * A pitch bay: beside a tar still's pot, it takes the pitch drawn hot at the end of a run, where it
  * cools and sets. Set pitch is broken out by hand (use it), by its stillman, or by a hopper under it.
  */
-public class PitchBayBlock extends Block implements EntityBlock {
+public class PitchBayBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<PitchBayBlock> CODEC = simpleCodec(PitchBayBlock::new);
 
     public PitchBayBlock(Properties properties) {
@@ -70,7 +69,7 @@ public class PitchBayBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(dev.concord.steam.BoilerShellBlock.tip("pitch_bay"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "beside_pot").does(Card.Button.USE, "take_pitch");
     }
 }

@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.settlement.Markets;
 import net.minecraft.core.BlockPos;
@@ -21,7 +24,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** A market's counter: customers stand at its front, the way it faces, and the shopkeeper behind it (settlement/Markets). It's set down facing whoever places it; the wrench turns it. */
-public class MarketCounterBlock extends Block implements Wrenchable {
+public class MarketCounterBlock extends Block implements Wrenchable, Carded {
     public static final MapCodec<MarketCounterBlock> CODEC = simpleCodec(MarketCounterBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape TOP = Block.box(0, 14, 0, 16, 16, 16),
@@ -88,5 +91,10 @@ public class MarketCounterBlock extends Block implements Wrenchable {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moved) {
         if (!now.is(this) && !level.isClientSide) Markets.refitted();
         super.onRemove(state, level, pos, now, moved);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.WRENCH, "faces");
     }
 }

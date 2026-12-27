@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.settlement.Smelters;
 import dev.concord.sim.Smelting;
@@ -25,7 +28,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * blower set against its face blows through it, and the furnace is tapped at it: used with an empty
  * hand once a smelt's done, it gives the copper and the slag.
  */
-public class TuyereBlock extends Block implements Wrenchable {
+public class TuyereBlock extends Block implements Wrenchable, Carded {
     public static final MapCodec<TuyereBlock> CODEC = simpleCodec(TuyereBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -95,5 +98,10 @@ public class TuyereBlock extends Block implements Wrenchable {
         String why = Smelters.tapByHand(sl, pos, player);
         if (why != null) player.displayClientMessage(Component.translatable("concord.furnace.tap." + why), true);
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "furnace_foot").does(Card.Button.USE, "tap").does(Card.Button.WRENCH, "faces");
     }
 }

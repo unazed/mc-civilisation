@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import dev.concord.debug.DebugLog;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordConfig;
@@ -31,7 +33,7 @@ import java.util.Optional;
  * A Library: placed in an enclosed room in a settlement (not the Town Hall's); Study Desks in its
  * working space are its scholars' places, and bookshelves in or lining it make them quicker.
  */
-public class LibraryBlock extends Block implements ControllerBlock {
+public class LibraryBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<LibraryBlock> CODEC = simpleCodec(LibraryBlock::new);
 
     public LibraryBlock(Properties properties) {
@@ -108,5 +110,10 @@ public class LibraryBlock extends Block implements ControllerBlock {
             DebugLog.log(sl.getServer(), "controller", "Library removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

@@ -55,6 +55,10 @@ public final class JournalFigures {
         // Coke: the coal in a full bed; the heat pitch runs at.
         FIGURES.put("coke.bed", () -> whole(Coking.FULL));
         FIGURES.put("pitch.runs", () -> celsius(TarStill.PITCH_RUNS));
+        // The index: a solar still's day (half of it lit, by the sun's height), the safety valve as it's made, how strong a boiler's water gets before it fouls.
+        FIGURES.put("solar.day", () -> whole(dev.concord.sim.flows.SolarStill.PEAK * 1200 / Math.PI));
+        FIGURES.put("safety.set", () -> whole(dev.concord.sim.flows.Boiler.VALVE_SET / 1000));
+        FIGURES.put("boiler.fouls", () -> percent(dev.concord.sim.flows.Boiler.FOULS));
         // Water: how far a channel waters; a pump's suction (full flow to, none past) and the lift its relief valve allows.
         FIGURES.put("channel.range", () -> whole(dev.concord.block.ChannelBlock.RANGE));
         FIGURES.put("pump.lift.full", () -> whole(dev.concord.sim.flows.Pumping.LIFT_FULL));

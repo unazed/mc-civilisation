@@ -1,9 +1,11 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -25,7 +27,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * in a row along their axis, a water box on an end, hotwells under. Exhaust steam piped to any shell
  * block condenses on its tubes. Used, it opens the condenser's screen.
  */
-public class CondenserBlock extends Block implements EntityBlock {
+public class CondenserBlock extends Block implements EntityBlock, Carded {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
     public static final MapCodec<CondenserBlock> CODEC = simpleCodec(CondenserBlock::new);
 
@@ -91,8 +93,8 @@ public class CondenserBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("condenser", Math.round(dev.concord.sim.flows.Condenser.AREA), dev.concord.sim.flows.CondenserShape.MOST));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "box_and_hotwell").words(Card.Fact.ROW, "up_to", dev.concord.sim.flows.CondenserShape.MOST)
+                .words(Card.Fact.TUBES, "m2_block", dev.concord.sim.flows.Condenser.AREA).does(Card.Button.USE, "screen");
     }
 }

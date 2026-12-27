@@ -5,6 +5,7 @@ import dev.concord.data.ConcordData;
 import dev.concord.settlement.Mines;
 import dev.concord.sim.mining.Geology.Lode;
 import dev.concord.sim.mining.Reading;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +24,7 @@ import java.util.Locale;
  * chunk has, each on the verbal scale. A mineral the player's colony can't read yet shows in signs.
  * The colony remembers the chunk as it was, and its scholars start on any mineral new to them.
  */
-public class ProspectorsPickItem extends Item {
+public class ProspectorsPickItem extends Item implements Carded {
     private static final int COOLDOWN = 20;
 
     public ProspectorsPickItem(Properties properties) {
@@ -54,5 +55,10 @@ public class ProspectorsPickItem extends Item {
         double down = context.getClickedPos().getY() + 1 - dev.concord.liquid.Wells.level(level, chunk);
         player.sendSystemMessage(Component.translatable("concord.pick.water", Math.max(0, Math.round(down))));
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "prospect");
     }
 }

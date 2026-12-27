@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.settlement.Barrels;
 import net.minecraft.core.BlockPos;
@@ -32,7 +34,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * turns it to the store that way, and sneak-used switches filling and emptying. A barrel in hand puts
  * one on it; used with nothing, it says what it's doing.
  */
-public class BarrelStandBlock extends BaseEntityBlock implements Wrenchable {
+public class BarrelStandBlock extends BaseEntityBlock implements Wrenchable, Carded {
     /** Its store's side: only round it (on end, its barrel's round showed gaps). */
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** Filling barrels (else emptying them). */
@@ -158,8 +160,7 @@ public class BarrelStandBlock extends BaseEntityBlock implements Wrenchable {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, java.util.List<Component> tooltip,
-                                net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(ConduitBlock.tip("barrel_stand").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "store_beside").does(Card.Button.USE, "status").does(Card.Button.SNEAK_WRENCH, "fill_empty").does(Card.Button.WRENCH, "store_side");
     }
 }

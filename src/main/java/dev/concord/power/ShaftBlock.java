@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
@@ -85,14 +87,6 @@ public class ShaftBlock extends KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("shears", rating));
-        if (gear == Gear.SMALL) out.add(tip("cog_small"));
-        if (gear == Gear.LARGE) out.add(tip("cog_large"));
-        out.add(tip("body", inertia, friction));
-    }
-
-    @Override
     public Gear gear() {
         return gear;
     }
@@ -116,5 +110,12 @@ public class ShaftBlock extends KineticBlock {
             case Y -> gear == Gear.NONE ? box(lo, 0, lo, hi, 16, hi) : box(lo, 6, lo, hi, 10, hi);
             case Z -> gear == Gear.NONE ? box(lo, lo, 0, hi, hi, 16) : box(lo, lo, 6, hi, hi, 10);
         };
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(rating, inertia, friction);
+        if (gear == Gear.SMALL) card.words(Card.Fact.MESHES, "cog_small");
+        if (gear == Gear.LARGE) card.words(Card.Fact.MESHES, "cog_large");
     }
 }

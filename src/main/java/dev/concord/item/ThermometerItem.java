@@ -1,5 +1,6 @@
 package dev.concord.item;
 
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -11,7 +12,7 @@ import net.minecraft.world.item.context.UseOnContext;
  * where its holder stands, above the hotbar; used on a block with a temperature, it opens that block's readings and chart. (Sneak-use
  * reads pressure once there are fluids.)
  */
-public class ThermometerItem extends Item {
+public class ThermometerItem extends Item implements Carded {
     public ThermometerItem(Properties properties) {
         super(properties);
     }
@@ -33,5 +34,10 @@ public class ThermometerItem extends Item {
             dev.concord.heat.Heat.sendReading(player, level, context.getClickedPos(), true);
         }
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "readings");
     }
 }

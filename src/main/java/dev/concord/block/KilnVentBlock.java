@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,7 +21,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
  * the one placing it, and the wrench turns it. How far its shutter's open is the kiln's burner's
  * business (all of a kiln's vents together: KilnBlockEntity).
  */
-public class KilnVentBlock extends Block implements Wrenchable {
+public class KilnVentBlock extends Block implements Wrenchable, Carded {
     public static final MapCodec<KilnVentBlock> CODEC = simpleCodec(KilnVentBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -53,5 +56,10 @@ public class KilnVentBlock extends Block implements Wrenchable {
     @Override
     public Direction marked(BlockState state) {
         return state.getValue(FACING);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "kiln_foot").does(Card.Button.WRENCH, "faces");
     }
 }

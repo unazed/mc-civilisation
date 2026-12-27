@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.flows.PipeMaterial;
 import net.minecraft.world.level.block.Block;
@@ -27,13 +29,17 @@ public class PipeReducerBlock extends PipeBlock {
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("reducer"));
-        out.add(tip("valve"));
+    protected double width() {
+        return 6;
     }
 
     @Override
-    protected double width() {
-        return 6;
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.BORE, "narrower").does(Card.Button.WRENCH, "side").does(Card.Button.SNEAK_WRENCH, "valve");
+    }
+
+    @Override
+    public String cardKey() {
+        return "pipe_reducer";
     }
 }

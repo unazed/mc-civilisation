@@ -1,17 +1,15 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -28,7 +26,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * under it; the salt is left in the pan. Used, it hands over its salt and says how it's doing.
  * Inside a Workshop's working space (under a glass roof) its workers take the salt.
  */
-public class SolarStillBlock extends Block implements EntityBlock {
+public class SolarStillBlock extends Block implements EntityBlock, Carded {
     public static final String MACHINE = "concord:solar_still";
     public static final MapCodec<SolarStillBlock> CODEC = simpleCodec(SolarStillBlock::new);
 
@@ -59,12 +57,6 @@ public class SolarStillBlock extends Block implements EntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         dev.concord.settlement.Workshops.changed();
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("concord.solar_still.tip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("concord.solar_still.tip_water").withStyle(ChatFormatting.GRAY));
     }
 
     /** The tools that read blocks pass through to the item. */
@@ -109,5 +101,10 @@ public class SolarStillBlock extends Block implements EntityBlock {
             dev.concord.settlement.Workshops.changed();
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "sky_and_tanks").words(Card.Fact.MAKES, "about_a_day").does(Card.Button.USE, "take_salt");
     }
 }

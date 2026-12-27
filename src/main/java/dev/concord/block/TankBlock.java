@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -19,17 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * doesn't join it. Overfull, it spills over the top. Breaking one loses what it held. Each side's
  * flag says whether its vessel carries on that way, for the connected look.
  */
-public class TankBlock extends Block implements EntityBlock, Wrenchable {
-    @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
-        out.add(ConduitBlock.tip("tank", TankBlockEntity.VOLUME * 1000));
-        out.add(ConduitBlock.tip("tank_column"));
-        out.add(ConduitBlock.tip("tank_open"));
-        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
-    }
-
+public class TankBlock extends Block implements EntityBlock, Wrenchable, Carded {
     public static final MapCodec<TankBlock> CODEC = simpleCodec(TankBlock::new);
 
     /** Whether its vessel carries on that way, by side. */
@@ -151,5 +144,10 @@ public class TankBlock extends Block implements EntityBlock, Wrenchable {
             reshape(level, around);
             dev.concord.liquid.Liquids.changed(level, pos);
         }
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.HOLDS, "litres_block", TankBlockEntity.VOLUME * 1000).does(Card.Button.USE, "screen").does(Card.Button.WRENCH, "tank_top");
     }
 }

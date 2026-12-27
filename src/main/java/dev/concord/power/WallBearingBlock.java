@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
@@ -102,9 +104,7 @@ public class WallBearingBlock extends KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("wall_bearing"));
-        out.add(tip("body", INERTIA, FRICTION));
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, FRICTION);
     }
 }

@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
@@ -85,18 +87,16 @@ public class FlywheelBlock extends KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("flywheel"));
-        out.add(tip("shears", RATING));
-        out.add(tip("body", INERTIA, FRICTION));
-    }
-
-    @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (state.getValue(AXIS)) {
             case X -> box(4, 0, 0, 12, 16, 16);
             case Y -> box(0, 4, 0, 16, 12, 16);
             case Z -> box(0, 0, 4, 16, 16, 12);
         };
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, FRICTION).words(Card.Fact.SIZE, "three_square");
     }
 }

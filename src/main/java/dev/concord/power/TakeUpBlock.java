@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import dev.concord.sim.kinetics.Rope;
@@ -98,14 +100,6 @@ public class TakeUpBlock extends KineticBlock implements dev.concord.block.Wrenc
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("take_up", Math.round(Rope.TAKE_UP_LEAST), Math.round(Rope.TAKE_UP_MOST), Math.round(Rope.SAFE)));
-        out.add(tip("take_up_use"));
-        out.add(tip("body", INERTIA, FRICTION));
-    }
-
-    @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (state.getValue(AXIS)) {
             // The bed is the model's north side: the floor once turned to lie flat.
@@ -113,5 +107,11 @@ public class TakeUpBlock extends KineticBlock implements dev.concord.block.Wrenc
             case Y -> box(1, 0, 0, 15, 16, 15);
             case Z -> box(1, 0, 0, 15, 15, 16);
         };
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, FRICTION).words(Card.Fact.NEEDS, "beside_pulley").range(Card.Fact.TENSION, Rope.TAKE_UP_LEAST, Rope.TAKE_UP_MOST)
+                .num(Card.Fact.ROPE_WEARS, Rope.SAFE).does(Card.Button.SNEAK_WRENCH, "tension");
     }
 }

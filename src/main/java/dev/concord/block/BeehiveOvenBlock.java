@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
@@ -38,7 +40,7 @@ import java.util.Optional;
  * on its floor are its charge. Lit with flint and steel or a torch (Beehives.light), or by its own
  * walls when they're still hot; its burn is a heat body (BeehiveOvenBlockEntity) in its flue's network.
  */
-public class BeehiveOvenBlock extends Block implements ControllerBlock, EntityBlock {
+public class BeehiveOvenBlock extends Block implements ControllerBlock, EntityBlock, Carded {
     public static final MapCodec<BeehiveOvenBlock> CODEC = simpleCodec(BeehiveOvenBlock::new);
 
     public BeehiveOvenBlock(Properties properties) {
@@ -135,5 +137,10 @@ public class BeehiveOvenBlock extends Block implements ControllerBlock, EntityBl
             DebugLog.log(sl.getServer(), "controller", "Beehive oven removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

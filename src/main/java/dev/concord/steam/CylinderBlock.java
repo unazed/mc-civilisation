@@ -1,5 +1,8 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.SteamEngine;
 import net.minecraft.core.BlockPos;
@@ -25,7 +28,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * (picked again, the two swap); sneaking, it sets the cutoff: use later, hit earlier
  * (sim/kinetics/SteamEngine.CUTOFFS).
  */
-public class CylinderBlock extends Block implements EntityBlock, dev.concord.block.Wrenchable {
+public class CylinderBlock extends Block implements EntityBlock, dev.concord.block.Wrenchable, Carded {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final IntegerProperty CUTOFF = IntegerProperty.create("cutoff", 0, SteamEngine.CUTOFFS.length - 1);
     public static final net.minecraft.world.level.block.state.properties.DirectionProperty INLET =
@@ -161,8 +164,13 @@ public class CylinderBlock extends Block implements EntityBlock, dev.concord.blo
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("cylinder", Math.round(size.bore * 1000), Math.round(size.stroke * 1000)));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "engine_bed").words(Card.Fact.BORE, "mm", size.bore * 1000).words(Card.Fact.STROKE, "mm", size.stroke * 1000)
+                .does(Card.Button.WRENCH, "inlet").does(Card.Button.SNEAK_WRENCH, "cutoff");
+    }
+
+    @Override
+    public String cardKey() {
+        return "cylinder";
     }
 }

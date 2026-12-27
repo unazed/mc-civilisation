@@ -1,5 +1,7 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.power.KineticBlock;
 import dev.concord.sim.kinetics.EngineShape;
@@ -92,7 +94,8 @@ public class EngineBedBlock extends KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(dev.concord.steam.BoilerShellBlock.tip("engine_bed", EngineShape.MOST));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "cylinder_each").words(Card.Fact.ROW, "up_to", EngineShape.MOST)
+                .body(Engines.BED_RATING, Engines.BED_INERTIA, Engines.BED_FRICTION).does(Card.Button.USE, "screen");
     }
 }

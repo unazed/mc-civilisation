@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * A Tailor's Bench: leather cut and sewn into clothes by hand (TailorsBenchBlockEntity). Inside a
  * Workshop's working space, or lining it, it's one of the workshop's machines, worked by its workers.
  */
-public class TailorsBenchBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+public class TailorsBenchBlock extends Block implements net.minecraft.world.level.block.EntityBlock, Carded {
     public static final MapCodec<TailorsBenchBlock> CODEC = simpleCodec(TailorsBenchBlock::new);
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -110,5 +112,10 @@ public class TailorsBenchBlock extends Block implements net.minecraft.world.leve
         }
         if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

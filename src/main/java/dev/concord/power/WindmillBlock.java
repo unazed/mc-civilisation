@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordRegistry;
 import dev.concord.sim.kinetics.Kinetics;
@@ -142,12 +144,10 @@ public class WindmillBlock extends KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("windmill_arms", WindmillBlockEntity.MIN, WindmillBlockEntity.MAX));
-        out.add(tip("windmill_wind"));
-        out.add(tip("windmill_fantail"));
-        out.add(tip("wheel_friction", Math.round(WheelBlockEntity.frictionOf(WindmillBlockEntity.massOf(WindmillBlockEntity.MIN))),
-                Math.round(WheelBlockEntity.frictionOf(WindmillBlockEntity.massOf(WindmillBlockEntity.MAX)))));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "wind_front").words(Card.Fact.ARMS, "sails", WindmillBlockEntity.MIN, WindmillBlockEntity.MAX)
+                .num(Card.Fact.SHEARS, RATING).range(Card.Fact.FRICTION, Math.round(WheelBlockEntity.frictionOf(WindmillBlockEntity.massOf(WindmillBlockEntity.MIN))),
+                        Math.round(WheelBlockEntity.frictionOf(WindmillBlockEntity.massOf(WindmillBlockEntity.MAX))))
+                .does(Card.Button.USE, "assemble").does(Card.Button.SNEAK_USE, "take_apart");
     }
 }

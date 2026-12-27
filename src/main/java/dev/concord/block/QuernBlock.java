@@ -1,9 +1,8 @@
 package dev.concord.block;
 
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
-import dev.concord.data.ConcordData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -14,7 +13,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -97,13 +95,6 @@ public class QuernBlock extends dev.concord.power.KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("quern_power", GRIND));
-        out.add(tip("body", INERTIA, IDLE));
-    }
-
-    @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new QuernBlockEntity(pos, state);
     }
@@ -123,5 +114,10 @@ public class QuernBlock extends dev.concord.power.KineticBlock {
         }
         if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, IDLE).words(Card.Fact.BY, "hand_or_below").num(Card.Fact.WORKING, GRIND).does(Card.Button.USE, "screen");
     }
 }

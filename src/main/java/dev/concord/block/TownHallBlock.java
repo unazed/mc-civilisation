@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import dev.concord.debug.DebugLog;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordConfig;
@@ -29,7 +32,7 @@ import java.util.Optional;
  * The settlement controller. Using an unfounded one starts founding; using a founded one
  * opens the administration menu. Breaking it disbands the settlement.
  */
-public class TownHallBlock extends Block implements ControllerBlock {
+public class TownHallBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<TownHallBlock> CODEC = simpleCodec(TownHallBlock::new);
 
     public TownHallBlock(Properties properties) {
@@ -97,5 +100,10 @@ public class TownHallBlock extends Block implements ControllerBlock {
             SettlementService.onTownHallGone(sl, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

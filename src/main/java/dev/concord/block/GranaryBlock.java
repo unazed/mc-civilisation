@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.settlement.Granary;
 import net.minecraft.core.BlockPos;
@@ -17,7 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * A Stockpile accessory: inside a Stockpile's working space or lining it. Right-click to set
  * each food's portion and see food demand, cover and value. Needs the Granary tech.
  */
-public class GranaryBlock extends Block {
+public class GranaryBlock extends Block implements Carded {
     public static final MapCodec<GranaryBlock> CODEC = simpleCodec(GranaryBlock::new);
 
     public GranaryBlock(Properties properties) {
@@ -34,5 +37,10 @@ public class GranaryBlock extends Block {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl) Granary.open(sp, sl, pos);
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

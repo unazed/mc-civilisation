@@ -1,18 +1,17 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.List;
 
 /**
  * A tar still's worm tub: a coil in a tub of water, set beside the still's pot. Cooling water runs
@@ -21,7 +20,7 @@ import java.util.List;
  * joined as a pump is (LiquidGraphs.ports; StillPorts lets through what its still asks for). The
  * wrench turns the inlet to the side picked (picked again, in and out swap).
  */
-public class StillWormBlock extends Block implements EntityBlock, Wrenchable {
+public class StillWormBlock extends Block implements EntityBlock, Wrenchable, Carded {
     public static final MapCodec<StillWormBlock> CODEC = simpleCodec(StillWormBlock::new);
     public static final net.minecraft.world.level.block.state.properties.DirectionProperty INLET =
             net.minecraft.world.level.block.state.properties.DirectionProperty.create("inlet");
@@ -104,7 +103,7 @@ public class StillWormBlock extends Block implements EntityBlock, Wrenchable {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(dev.concord.steam.BoilerShellBlock.tip("still_worm"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "beside_pot_water").does(Card.Button.WRENCH, "inlet");
     }
 }

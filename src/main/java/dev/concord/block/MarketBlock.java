@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordConfig;
 import dev.concord.data.ConcordData;
@@ -31,7 +33,7 @@ import java.util.Optional;
  * A market's controller (settlement/Markets): placed inside a settlement in an enclosed room, its working
  * boundary whatever part of the room isn't already used. The containers in it are its shelves.
  */
-public class MarketBlock extends Block implements ControllerBlock {
+public class MarketBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<MarketBlock> CODEC = simpleCodec(MarketBlock::new);
 
     public MarketBlock(Properties properties) {
@@ -87,5 +89,10 @@ public class MarketBlock extends Block implements ControllerBlock {
         if (!(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) return InteractionResult.PASS;
         dev.concord.settlement.Markets.sendView(sp, sl, pos, false);
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

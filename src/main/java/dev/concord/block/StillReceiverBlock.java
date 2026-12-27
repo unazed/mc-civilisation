@@ -1,13 +1,13 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.TarStill;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -16,14 +16,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
-import java.util.List;
 
 /**
  * A tar still's receiver: beside its worm, it takes the cut it's set to (the wrench steps it through
  * light oil, carbolic oil, creosote and anthracene oil) and lets it out into pipes on any face, by
  * its own weight.
  */
-public class StillReceiverBlock extends Block implements EntityBlock, Wrenchable {
+public class StillReceiverBlock extends Block implements EntityBlock, Wrenchable, Carded {
     public static final MapCodec<StillReceiverBlock> CODEC = simpleCodec(StillReceiverBlock::new);
     public static final IntegerProperty CUT = IntegerProperty.create("cut", 0, TarStill.CUTS.size() - 1);
 
@@ -83,7 +82,7 @@ public class StillReceiverBlock extends Block implements EntityBlock, Wrenchable
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(dev.concord.steam.BoilerShellBlock.tip("still_receiver"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "beside_worm").does(Card.Button.SNEAK_WRENCH, "cut");
     }
 }

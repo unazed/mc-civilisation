@@ -1,9 +1,9 @@
 package dev.concord.block;
 
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -123,15 +123,6 @@ public class WashingTableBlock extends dev.concord.power.KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(Component.translatable("concord.washing_table.tip").withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.add(Component.translatable("concord.washing_table.tip_water").withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.add(tip("shears", RATING));
-        out.add(tip("washing_power", WASH));
-        out.add(tip("body", INERTIA, IDLE));
-    }
-
-    @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new WashingTableBlockEntity(pos, state);
     }
@@ -160,5 +151,10 @@ public class WashingTableBlock extends dev.concord.power.KineticBlock {
             dev.concord.liquid.Liquids.changed(level, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, IDLE).words(Card.Fact.NEEDS, "fresh_water").words(Card.Fact.BY, "hand_or_below").num(Card.Fact.WORKING, WASH).does(Card.Button.USE, "screen");
     }
 }

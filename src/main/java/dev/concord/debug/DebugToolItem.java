@@ -1,7 +1,8 @@
 package dev.concord.debug;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import dev.concord.block.ControllerBlock;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,12 +11,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
-import java.util.List;
 
 /**
  * For development: right-click a controller to dump its data to chat and outline its room,
@@ -23,7 +22,7 @@ import java.util.List;
  * (again to stop); sneak and hit a villager to take it away for good (nothing else a player does
  * can kill one). Only works for operators, so it's safe to leave in.
  */
-public class DebugToolItem extends Item {
+public class DebugToolItem extends Item implements Carded {
     public DebugToolItem(Properties properties) {
         super(properties);
     }
@@ -86,10 +85,7 @@ public class DebugToolItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("concord.debug.tooltip.controller").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("concord.debug.tooltip.mob").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("concord.debug.tooltip.villager").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("concord.debug.tooltip.remove").withStyle(ChatFormatting.GRAY));
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "debug").does(Card.Button.SNEAK_USE, "debug_edit").does(Card.Button.SNEAK_HIT, "debug_remove");
     }
 }

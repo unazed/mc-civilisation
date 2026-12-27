@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,14 +19,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * (open, ¾, ½, ¼, shut). Heat's Flues works the gas.
  */
 public class FlueBlock extends ConduitBlock {
-    /** Bore, what draws it, its damper. */
-    @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("flue_bore", bore() * 1000));
-        out.add(tip("draught"));
-        out.add(tip("damper"));
-    }
-
     public static final MapCodec<FlueBlock> CODEC = simpleCodec(p -> new FlueBlock(p, 0.2));
     /** How far the damper is open, in quarters. */
     public static final IntegerProperty DAMPER = IntegerProperty.create("damper", 0, 4);
@@ -73,5 +67,15 @@ public class FlueBlock extends ConduitBlock {
     @Override
     protected double width() {
         return bore() >= 0.4 ? 8 : bore() >= 0.2 ? 6 : 4;
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.BORE, "mm", bore() * 1000).words(Card.Fact.MATERIAL, "iron").does(Card.Button.WRENCH, "side").does(Card.Button.SNEAK_WRENCH, "damper");
+    }
+
+    @Override
+    public String cardKey() {
+        return "flue";
     }
 }

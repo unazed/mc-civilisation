@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -13,16 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * joined to it at the pressure of the water over it (9.8 kPa a block of depth), as much as they take:
  * the source of water. In the sea (an ocean or beach biome) the water is salty, 3.5%.
  */
-public class IntakeBlock extends Block implements EntityBlock, net.minecraft.world.level.block.SimpleWaterloggedBlock {
-    @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>();
-        out.add(ConduitBlock.tip("intake"));
-        out.add(ConduitBlock.tip("intake_salt"));
-        for (var c : out) tooltip.add(c.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
-    }
-
+public class IntakeBlock extends Block implements EntityBlock, net.minecraft.world.level.block.SimpleWaterloggedBlock, Carded {
     public static final MapCodec<IntakeBlock> CODEC = simpleCodec(IntakeBlock::new);
 
     public IntakeBlock(Properties properties) {
@@ -79,4 +73,8 @@ public class IntakeBlock extends Block implements EntityBlock, net.minecraft.wor
         if (!newState.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
     }
 
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "under_water");
+    }
 }

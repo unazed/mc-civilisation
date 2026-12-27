@@ -1,9 +1,9 @@
 package dev.concord.block;
 
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -82,13 +82,6 @@ public class StampBatteryBlock extends dev.concord.power.KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<Component> out) {
-        out.add(tip("shears", RATING));
-        out.add(tip("stamp_power", CRUSH));
-        out.add(tip("body", INERTIA, IDLE));
-    }
-
-    @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ShaftMachineBlockEntity(dev.concord.ConcordRegistry.STAMP_BATTERY_ENTITY.get(), pos, state, MACHINE, CRUSH);
     }
@@ -131,5 +124,10 @@ public class StampBatteryBlock extends dev.concord.power.KineticBlock {
         }
         if (!state.is(newState.getBlock())) dev.concord.settlement.Workshops.changed();
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(RATING, INERTIA, IDLE).words(Card.Fact.BY, "camshaft").num(Card.Fact.WORKING, CRUSH).does(Card.Button.USE, "screen");
     }
 }

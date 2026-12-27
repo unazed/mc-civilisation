@@ -16,7 +16,6 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
@@ -28,7 +27,7 @@ import java.util.List;
  * Sneak + right-click removes the box you're looking at. Shift + left-click checks and saves
  * the draft (sent from the client, see ConcordClient). Edits before saving can be invalid.
  */
-public class MarkingToolItem extends Item {
+public class MarkingToolItem extends Item implements Carded {
     public MarkingToolItem(Properties properties) {
         super(properties);
     }
@@ -120,15 +119,11 @@ public class MarkingToolItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void card(Card card, ItemStack stack) {
         GlobalPos bound = stack.get(ConcordRegistry.BOUND_CONTROLLER.get());
-        if (bound == null) {
-            tooltip.add(Component.translatable("concord.mark.tooltip.unbound"));
-        } else {
-            tooltip.add(Component.translatable("concord.mark.tooltip.bound", bound.pos().toShortString()));
-            tooltip.add(Component.translatable("concord.mark.tooltip.draft",
-                    stack.getOrDefault(ConcordRegistry.MARK_DRAFT.get(), List.of()).size()));
-        }
-        tooltip.add(Component.translatable("concord.mark.tooltip.help"));
+        if (bound == null) card.words(Card.Fact.BOUND, "unbound");
+        else card.text(Card.Fact.BOUND, Component.literal(bound.pos().toShortString()))
+                .words(Card.Fact.DRAFT, "boxes", stack.getOrDefault(ConcordRegistry.MARK_DRAFT.get(), List.of()).size());
+        card.does(Card.Button.USE, "mark").does(Card.Button.SNEAK_USE, "unmark").does(Card.Button.SNEAK_HIT, "save_marks");
     }
 }

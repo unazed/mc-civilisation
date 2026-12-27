@@ -1,5 +1,7 @@
 package dev.concord.steam;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,7 +31,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * drum's keeper (BoilerBlockEntity). Its shell is whatever boiler plate is joined to it face to face
  * (BoilerShape). Use it for its screen; use a fusible plug on it to fit one.
  */
-public class BoilerBlock extends Block implements EntityBlock {
+public class BoilerBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<BoilerBlock> CODEC = simpleCodec(BoilerBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -61,14 +63,6 @@ public class BoilerBlock extends Block implements EntityBlock {
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
-    }
-
-    @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("boiler", dev.concord.sim.flows.BoilerShape.MOST));
-        tooltip.add(BoilerShellBlock.tip("boiler_heat"));
-        tooltip.add(BoilerShellBlock.tip("boiler_use"));
     }
 
     @Override
@@ -116,5 +110,10 @@ public class BoilerBlock extends Block implements EntityBlock {
         }
         super.onRemove(state, level, pos, newState, moved);
         if (!newState.is(this)) Boilers.changed(level, pos);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "sealed_shell").words(Card.Fact.HOLDS, "up_to_m3", dev.concord.sim.flows.BoilerShape.MOST).does(Card.Button.USE, "screen_plug");
     }
 }

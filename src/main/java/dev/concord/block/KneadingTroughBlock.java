@@ -1,17 +1,15 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -36,7 +34,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * it's working on (KneadingTroughBlockEntity). Inside a Workshop's working space, or lining it, it's
  * one of the workshop's machines, worked by its workers.
  */
-public class KneadingTroughBlock extends Block implements EntityBlock {
+public class KneadingTroughBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<KneadingTroughBlock> CODEC = simpleCodec(KneadingTroughBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape SHAPE = Block.box(0, 0, 4, 16, 9, 12), TURNED = Block.box(4, 0, 0, 12, 9, 16);
@@ -88,12 +86,6 @@ public class KneadingTroughBlock extends Block implements EntityBlock {
         dev.concord.settlement.Workshops.changed();
     }
 
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("concord.trough.tip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("concord.trough.tip_water").withStyle(ChatFormatting.GRAY));
-    }
-
     /** The tools that read blocks pass through to the item. */
     @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
@@ -139,5 +131,10 @@ public class KneadingTroughBlock extends Block implements EntityBlock {
             dev.concord.liquid.Liquids.changed(level, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "fresh_water").words(Card.Fact.BY, "hand").words(Card.Fact.MAKES, "dough").does(Card.Button.USE, "screen");
     }
 }

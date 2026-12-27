@@ -1,5 +1,6 @@
 package dev.concord.item;
 
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -12,7 +13,7 @@ import net.minecraft.world.item.context.UseOnContext;
  * it opens its readings and chart. Held, it also shows the flue view (every flue around, coloured by
  * pressure, flow, temperature or smoke; sneak and hit to change which); sneak and use to pin it.
  */
-public class PressureGaugeItem extends Item {
+public class PressureGaugeItem extends Item implements Carded {
     public PressureGaugeItem(Properties properties) {
         super(properties);
     }
@@ -43,5 +44,10 @@ public class PressureGaugeItem extends Item {
     private static void pin(ServerPlayer player) {
         boolean on = dev.concord.heat.Flues.togglePin(player);
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable(on ? "concord.gauge.pinned" : "concord.gauge.unpinned"), true);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "readings").does(Card.Button.SNEAK_USE, "pin").does(Card.Button.SNEAK_HIT, "cycle");
     }
 }

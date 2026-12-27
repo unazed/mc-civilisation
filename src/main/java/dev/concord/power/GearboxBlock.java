@@ -1,5 +1,7 @@
 package dev.concord.power;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.sim.kinetics.Kinetics;
 import net.minecraft.core.BlockPos;
@@ -58,13 +60,6 @@ public class GearboxBlock extends KineticBlock {
     }
 
     @Override
-    protected void tips(java.util.List<net.minecraft.network.chat.Component> out) {
-        out.add(tip("shears", rating));
-        out.add(tip("gearbox"));
-        out.add(tip("body", inertia, friction));
-    }
-
-    @Override
     public boolean turns() {
         return false;
     }
@@ -72,5 +67,10 @@ public class GearboxBlock extends KineticBlock {
     @Override
     public Kinetics.Part part(ServerLevel level, BlockPos pos, BlockState state) {
         return new Kinetics.Part(pos.asLong(), inertia, rating, 0, 0, friction);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.body(rating, inertia, friction);
     }
 }

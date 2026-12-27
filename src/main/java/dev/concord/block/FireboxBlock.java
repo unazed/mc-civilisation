@@ -1,7 +1,8 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
-import dev.concord.data.ConcordData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,7 +27,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * A shovel rakes its grate. Inside a Workshop's working space, or lining it, it's one of the
  * workshop's machines: workers bring its fuel, rake it and carry its ash out.
  */
-public class FireboxBlock extends Block implements net.minecraft.world.level.block.EntityBlock, Wrenchable {
+public class FireboxBlock extends Block implements net.minecraft.world.level.block.EntityBlock, Wrenchable, Carded {
     public static final MapCodec<FireboxBlock> CODEC = simpleCodec(FireboxBlock::new);
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -134,14 +135,6 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
         return out;
     }
 
-    /** What it's made of and the most it takes. */
-    @Override
-    public void appendHoverText(ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, java.util.List<Component> tooltip,
-                                net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(Component.translatable("concord.firebox.material", Component.translatable("concord.material." + FireboxBlockEntity.MATERIAL),
-                Math.round(FireboxBlockEntity.MAX_C)).withStyle(net.minecraft.ChatFormatting.GRAY));
-    }
-
     @Override
     public MapCodec<? extends Block> codec() {
         return CODEC;
@@ -229,5 +222,11 @@ public class FireboxBlock extends Block implements net.minecraft.world.level.blo
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
         if (!state.is(newState.getBlock())) corners(level, pos);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.MATERIAL, FireboxBlockEntity.MATERIAL).num(Card.Fact.HOTTEST, FireboxBlockEntity.MAX_C)
+                .does(Card.Button.USE, "screen").does(Card.Button.WRENCH, "mouth");
     }
 }

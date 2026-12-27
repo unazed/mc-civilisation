@@ -18,7 +18,6 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
@@ -85,6 +84,7 @@ public final class ConcordClient {
             e.register(WindmillRenderer.SAIL);
         });
         modBus.addListener(CoinModel::bake);
+        CardTooltip.register(modBus);
         WornGround.register(modBus);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onItemTooltip);
@@ -92,6 +92,7 @@ public final class ConcordClient {
         NeoForge.EVENT_BUS.addListener(ConcordClient::onLogout);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClickInput);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onScreenOpening);
+        NeoForge.EVENT_BUS.addListener(ConcordClient::onContainerKey);
     }
 
     /** A walk drawn in the world goes when one of the mod's screens is opened. */
@@ -100,6 +101,22 @@ public final class ConcordClient {
             ClientState.clearTrace();
             ClientState.clearLocated();
         }
+    }
+
+    /** The journal's key over one of the mod's items, in any inventory or JEI's list: its page in the index. */
+    private static void onContainerKey(net.neoforged.neoforge.client.event.ScreenEvent.KeyPressed.Pre event) {
+        if (!OPEN_JOURNAL.matches(event.getKeyCode(), event.getScanCode())
+                || !(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) return;
+        for (var child : screen.children()) if (child instanceof net.minecraft.client.gui.components.EditBox box && box.canConsumeInput()) return;
+        if (RichText.jei() && dev.concord.compat.jei.JeiLinks.typing()) return;
+        var slot = screen.getSlotUnderMouse();
+        var stack = slot != null ? slot.getItem() : RichText.jei() ? dev.concord.compat.jei.JeiLinks.hovered() : null;
+        Minecraft mc = Minecraft.getInstance();
+        if (stack == null || stack.isEmpty() || mc.player == null || !IndexPage.has(stack.getItem())) return;
+        event.setCanceled(true);
+        mc.player.closeContainer();
+        PacketDistributor.sendToServer(new dev.concord.network.JournalAskPayload(""));
+        mc.setScreen(new JournalScreen(stack.getItem()));
     }
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {
@@ -124,11 +141,16 @@ public final class ConcordClient {
 
     /** An item's chemical formula under its name (sim/Formulas), a mineral's once it's been read. */
     private static void onItemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
-        var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
-        String formula = dev.concord.sim.Formulas.item(id.toString());
-        if (formula == null || !ClientState.formulaRead(id)) return;
+        String formula = formula(event.getItemStack());
+        if (formula == null) return;
         event.getToolTip().add(Math.min(1, event.getToolTip().size()),
                 net.minecraft.network.chat.Component.literal(formula).withStyle(net.minecraft.ChatFormatting.YELLOW));
+    }
+
+    /** An item's formula as its tooltip shows it, or null. */
+    static String formula(net.minecraft.world.item.ItemStack stack) {
+        var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return ClientState.formulaRead(id) ? dev.concord.sim.Formulas.item(id.toString()) : null;
     }
 
     private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {

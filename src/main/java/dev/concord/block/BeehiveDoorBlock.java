@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,7 +30,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * the coke through. A water pipe joined on either side (BeehiveDoorBlockEntity) fills its spray, to
  * quench the coke before it's drawn.
  */
-public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable {
+public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable, Carded {
     public static final MapCodec<BeehiveDoorBlock> CODEC = simpleCodec(BeehiveDoorBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
@@ -117,5 +120,10 @@ public class BeehiveDoorBlock extends Block implements EntityBlock, Wrenchable {
     public static int sides(BlockState state) {
         Direction f = state.getValue(FACING);
         return dev.concord.sim.flows.Cells.ALL & ~(1 << f.ordinal()) & ~(1 << f.getOpposite().ordinal());
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "oven_foot").does(Card.Button.USE, "open_shut").does(Card.Button.WRENCH, "faces");
     }
 }

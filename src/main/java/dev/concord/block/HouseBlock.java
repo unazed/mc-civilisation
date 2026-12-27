@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import dev.concord.debug.DebugLog;
 import com.mojang.serialization.MapCodec;
 import dev.concord.ConcordConfig;
@@ -37,7 +39,7 @@ import java.util.Optional;
  * whatever part of the room isn't already used. Beds lining that space house villagers, as
  * many as its walkable floor area allows (see Homes and sim.Housing).
  */
-public class HouseBlock extends Block implements ControllerBlock {
+public class HouseBlock extends Block implements ControllerBlock, Carded {
     public static final MapCodec<HouseBlock> CODEC = simpleCodec(HouseBlock::new);
 
     public HouseBlock(Properties properties) {
@@ -130,5 +132,10 @@ public class HouseBlock extends Block implements ControllerBlock {
             DebugLog.log(sl.getServer(), "controller", "House removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

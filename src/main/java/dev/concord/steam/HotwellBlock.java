@@ -1,8 +1,10 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -19,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * under the shell's vacuum. Water pipes open toward it take it out, but only a pump can draw against
  * a vacuum, and one set below it, as its water's near boiling at that pressure (Pumping.suction).
  */
-public class HotwellBlock extends Block implements EntityBlock {
+public class HotwellBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<HotwellBlock> CODEC = simpleCodec(HotwellBlock::new);
 
     public HotwellBlock(Properties properties) {
@@ -62,8 +64,7 @@ public class HotwellBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("hotwell", Math.round(dev.concord.sim.flows.Condenser.HOTWELL)));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "under_condenser").words(Card.Fact.HOLDS, "kg", dev.concord.sim.flows.Condenser.HOTWELL).does(Card.Button.USE, "screen");
     }
 }

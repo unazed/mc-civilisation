@@ -1,5 +1,7 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,13 +53,6 @@ public class BlowdownValveBlock extends BoilerShellBlock implements EntityBlock,
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(tip("blowdown"));
-        tooltip.add(tip("blowdown_use"));
-    }
-
-    @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new BlowdownValveBlockEntity(pos, state);
     }
@@ -72,5 +67,10 @@ public class BlowdownValveBlock extends BoilerShellBlock implements EntityBlock,
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         super.onRemove(state, level, pos, newState, moved);
         if (!newState.is(this)) dev.concord.liquid.Liquids.changed(level, pos);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "low_in_shell").does(Card.Button.WRENCH, "open_shut");
     }
 }

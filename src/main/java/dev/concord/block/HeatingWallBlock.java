@@ -1,11 +1,10 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -15,14 +14,13 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
-import java.util.List;
 
 /**
  * A heating wall (the owner's design, 2026-12-10): set in a by-product oven's wall, it burns coal
  * gas piped to it with the air its flue draws, and heats the oven's walls (so the charge, through
  * them). Its flue joins it on any face; so do gas pipes. Lit while it burns.
  */
-public class HeatingWallBlock extends Block implements EntityBlock {
+public class HeatingWallBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<HeatingWallBlock> CODEC = simpleCodec(HeatingWallBlock::new);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
@@ -65,7 +63,7 @@ public class HeatingWallBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(dev.concord.steam.BoilerShellBlock.tip("heating_wall"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "gas_and_flue");
     }
 }

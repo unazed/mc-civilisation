@@ -1,5 +1,8 @@
 package dev.concord.block;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,7 +28,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * (LiquidGraphs.ports), a one-way 50 mm link between its faces that nothing drives. Placed, it lets
  * water on away from what it's set against; the wrench on a face makes that the outlet.
  */
-public class CheckValveBlock extends Block implements Wrenchable {
+public class CheckValveBlock extends Block implements Wrenchable, Carded {
     /** Its outlet: the way the water goes. */
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final MapCodec<CheckValveBlock> CODEC = simpleCodec(CheckValveBlock::new);
@@ -118,8 +121,7 @@ public class CheckValveBlock extends Block implements Wrenchable {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(ConduitBlock.tip("check_valve").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.WRENCH, "outlet");
     }
 }

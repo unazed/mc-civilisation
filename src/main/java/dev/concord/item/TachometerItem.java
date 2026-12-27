@@ -1,5 +1,6 @@
 package dev.concord.item;
 
+import net.minecraft.world.item.ItemStack;
 import dev.concord.power.KineticBlock;
 import dev.concord.power.Power;
 import dev.concord.sim.kinetics.Network;
@@ -18,7 +19,7 @@ import java.util.Map;
  * its load, the aimed one's numbers above the hotbar). Used on a part, it says its numbers in chat.
  * Sneak and use it to pin the stress view, so it stays up with the tool put away.
  */
-public class TachometerItem extends Item {
+public class TachometerItem extends Item implements Carded {
     public TachometerItem(Properties properties) {
         super(properties);
     }
@@ -96,8 +97,7 @@ public class TachometerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context, java.util.List<Component> tooltip,
-                                net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(KineticBlock.tip("tachometer").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "readout").does(Card.Button.SNEAK_USE, "pin").does(Card.Button.SNEAK_HIT, "cycle");
     }
 }

@@ -1,5 +1,7 @@
 package dev.concord.block;
 
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import dev.concord.data.ConcordData;
 import dev.concord.data.Settlement;
@@ -35,7 +37,7 @@ import java.util.Optional;
  * as fences, walls and gates let an animal walk, is the pen (Pens, sim/Husbandry). Nothing is
  * marked. It faces whoever places it; the wrench turns it. Its marked box is itself.
  */
-public class PenBlock extends Block implements ControllerBlock, Wrenchable {
+public class PenBlock extends Block implements ControllerBlock, Wrenchable, Carded {
     public static final MapCodec<PenBlock> CODEC = simpleCodec(PenBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -140,5 +142,10 @@ public class PenBlock extends Block implements ControllerBlock, Wrenchable {
             DebugLog.log(sl.getServer(), "controller", "Pen removed at " + pos.toShortString());
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void card(Card card, ItemStack stack) {
+        card.does(Card.Button.USE, "screen");
     }
 }

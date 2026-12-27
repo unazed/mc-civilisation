@@ -1,8 +1,10 @@
 package dev.concord.steam;
 
+import net.minecraft.world.item.ItemStack;
+import dev.concord.item.Carded;
+import dev.concord.item.Card;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -14,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * tar that settles out of the liquor sinks into it, and it lets it out into the pipes on its other
  * faces as they draw (a pump, or a tank below).
  */
-public class TarTapBlock extends Block implements EntityBlock {
+public class TarTapBlock extends Block implements EntityBlock, Carded {
     public static final MapCodec<TarTapBlock> CODEC = simpleCodec(TarTapBlock::new);
 
     public TarTapBlock(Properties properties) {
@@ -44,8 +46,7 @@ public class TarTapBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
-                                java.util.List<Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
-        tooltip.add(BoilerShellBlock.tip("tar_tap"));
+    public void card(Card card, ItemStack stack) {
+        card.words(Card.Fact.NEEDS, "under_hotwell");
     }
 }
