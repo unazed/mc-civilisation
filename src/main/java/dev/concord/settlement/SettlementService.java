@@ -231,7 +231,7 @@ public final class SettlementService {
                     && e.getLevel() instanceof ServerLevel level
                     && ConcordData.get(level.getServer()).settlementAtHall(dimensionId(level), e.getPos()).isPresent()) {
                 e.setCanceled(true);
-                e.getPlayer().displayClientMessage(Component.translatable("concord.townhall.locked"), true);
+                e.getPlayer().displayClientMessage(Component.translatable("concord.townhall.locked", net.minecraft.network.chat.Component.keybind("key.concord.admin")), true);
             }
         });
         // Explosions skip founded Town Halls too.

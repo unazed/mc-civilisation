@@ -37,7 +37,12 @@ public final class JournalFigures {
         return whole(Tools.life(uses) / (dev.concord.ConcordConfig.FATIGUE_BASELINE.get() * 1000));
     }
 
+    /** What one of the mod's keys is bound to, by its name (admin, map, journal): the client says (ConcordClient). */
+    public static volatile java.util.function.UnaryOperator<String> keys = name -> "?";
+
     static {
+        // Keys, as the player has them bound.
+        for (String key : new String[]{"admin", "map", "journal"}) FIGURES.put("key." + key, () -> keys.apply(key));
         // Charcoal: logs to the charcoal in a clamp, watched and not; a kiln's yield cool and hot.
         FIGURES.put("clamp.logs.tended", () -> whole(1 / Charring.TENDED));
         FIGURES.put("clamp.logs.untended", () -> whole(1 / Charring.UNTENDED));

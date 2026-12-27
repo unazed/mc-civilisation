@@ -84,6 +84,10 @@ public final class ConcordClient {
             e.register(WindmillRenderer.SAIL);
         });
         modBus.addListener(CoinModel::bake);
+        dev.concord.sim.JournalFigures.keys = name -> {
+            KeyMapping key = name.equals("admin") ? OPEN_ADMIN : name.equals("map") ? OPEN_MAP : OPEN_JOURNAL;
+            return key.isUnbound() ? net.minecraft.locale.Language.getInstance().getOrDefault("concord.key.unbound") : key.getTranslatedKeyMessage().getString();
+        };
         CardTooltip.register(modBus);
         WornGround.register(modBus);
         NeoForge.EVENT_BUS.addListener(ConcordClient::onClientTick);

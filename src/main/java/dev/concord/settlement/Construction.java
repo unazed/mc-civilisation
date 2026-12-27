@@ -253,7 +253,7 @@ public final class Construction {
             return Optional.empty();
         }
         if (!researched(data, s.get(), Techs.WORKBENCH.id())) {
-            player.displayClientMessage(Component.translatable("concord.workbench.not_researched"), true);
+            player.displayClientMessage(Component.translatable("concord.workbench.not_researched", net.minecraft.network.chat.Component.keybind("key.concord.admin")), true);
             return Optional.empty();
         }
         return s;
