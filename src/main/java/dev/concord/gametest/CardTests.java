@@ -50,11 +50,10 @@ public final class CardTests {
             // The journal's rule for its longer words: no number that could run out of date.
             String problem = dev.concord.sim.JournalFigures.problem(Language.getInstance().getOrDefault(card.what() + ".more", ""));
             if (problem != null) missing.add(card.what() + ".more: " + problem);
-            // Whatever has a card's in the journal's index, and every block has more said of it there.
+            // Whatever has a card's in the journal's index (more words only where the card leaves something out).
             String section = dev.concord.sim.Index.section(dev.concord.sim.Index.key(card.key()));
             if (says && section == null) missing.add(card.key() + " is under no heading of the index");
             if (section != null) found.add(dev.concord.sim.Index.key(card.key()));
-            if (item instanceof BlockItem && says && !dev.concord.sim.Index.CREATIVE.equals(section) && !Language.getInstance().has(card.what() + ".more")) missing.add(card.what() + ".more");
             StringBuilder line = new StringBuilder(new ItemStack(item).getHoverName().getString()).append(" | ").append(says ? Language.getInstance().getOrDefault(card.what()) : "-");
             card.rows().forEach(r -> line.append(" | ").append(Language.getInstance().getOrDefault(r.fact().key())).append(": ").append(r.value().getString()));
             card.controls().forEach(c -> line.append(" | [").append(Language.getInstance().getOrDefault(c.button().key())).append("] ").append(c.does().getString()));

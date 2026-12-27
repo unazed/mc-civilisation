@@ -257,7 +257,8 @@ feature's finished, name its test for the owner to run there.
   used; the numbers always shown. A block or item implements `Carded` and says its facts from its own constants
   (`card.num(Card.Fact.SHEARS, RATING)`); `Card.Fact` has their order, names and units, so never `appendHoverText`.
 - Words: `concord.card.<item>` (what it is), `.fact.`, `.button.`, `.value.` and `.does.`; makes of a thing share them (`cardKey`,
-  and "joinery_" and "large_" by name). `concord.card.<item>.more` is what a card's too small for, shown in the journal's index: items as links and figures by name, as in an entry.
+  and "joinery_" and "large_" by name). `concord.card.<item>.more` is what a card's too small for, shown in the journal's index: items as links and figures by name, as in an entry. Only where there's something the card doesn't say
+  (the owner, 2026-12-27: no filler; an obvious part of a larger group is fine as its constraints alone).
 - Raw minerals and what's crushed of them say nothing: a colony may not have read them yet.
 - The journal's index (`sim/Index`, `client/IndexPage`; the owner's layout, 2026-12-27): everything with a card under a few headings,
   searched by name and by all that's said of it, and what goes with what (`Index.together`). Things not researched are grey with
