@@ -5,6 +5,9 @@ Concord Visuals (`concord_visuals`) is a second, client-only mod built from this
 Concord's simulations work out; Concord runs the same without it. Dev runs load both
 (`-Pvisuals=false` leaves it out). Its settings: `config/concord_visuals-client.toml`.
 
+It also brings music round sooner (`MusicGaps`; the owner's ask, 2026-12-27): 5 to 10 minutes after the last piece, not vanilla's
+10 to 20 (`musicGapLeast`, `musicGapMost`). Which pieces is the pack's `beta_music` (dev.md).
+
 ## How it gets its data
 
 - Joining a world, the addon sends `VisualsHelloPayload`; only then does the server send it

@@ -24,6 +24,12 @@ public final class VisualsConfig {
     public static final ModConfigSpec.BooleanValue PARTICLES = B
             .comment("Use plain smoke particles instead of the volumetric plume. With a shaderpack on (Iris), particles are used anyway.")
             .define("particlesOnly", false);
+    public static final ModConfigSpec.IntValue MUSIC_LEAST = B
+            .comment("The fewest minutes of quiet after a piece of music in a world, before the next.")
+            .defineInRange("musicGapLeast", 5, 0, 60);
+    public static final ModConfigSpec.IntValue MUSIC_MOST = B
+            .comment("The most minutes of quiet after one. 0 leaves music to the game (10 to 20 minutes).")
+            .defineInRange("musicGapMost", 10, 0, 60);
 
     public static final ModConfigSpec SPEC = B.build();
 }

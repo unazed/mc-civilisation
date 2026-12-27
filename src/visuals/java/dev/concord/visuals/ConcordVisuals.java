@@ -26,5 +26,6 @@ public final class ConcordVisuals {
                 e -> PacketDistributor.sendToServer(new VisualsHelloPayload()));
         NeoForge.EVENT_BUS.addListener(Plumes::render);
         NeoForge.EVENT_BUS.addListener(Plumes::tick);
+        NeoForge.EVENT_BUS.addListener(MusicGaps::select);
     }
 }
