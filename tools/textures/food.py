@@ -1,6 +1,6 @@
-"""Food item icons: raw bread dough so far.
+"""Food item icons: raw bread dough, and foods that come by the sack (flour so far).
 
-python tools/textures/food.py <dir> writes dough.png and _food.png (8x, on light and dark grounds).
+python tools/textures/food.py <dir> writes each icon and _food.png (8x, on light and dark grounds).
 Copy what changed into src/main/resources/assets/concord/textures/item.
 """
 import math, os, random, sys
@@ -52,7 +52,41 @@ def dough(c):
     c.paint(shape, DOUGH)
 
 
-ORDER = ['dough']
+# A sack of something (the owner's pick, 2026-12-27): the same tied sack every time, and what's spilled in
+# front of it tells one from another. Digits are the cloth, r and s the string, a to e the powder.
+CLOTH = R('#6b5334', '#a88c5e', '#c6ac7c', '#dbc598', '#ecdcb8')
+STRING = R('#8a4f32', '#b0703f')
+SACK = """
+................
+......0.0.......
+.....03430......
+.....034320.....
+......rssr......
+.....034210.....
+....04443210....
+...0444332210...
+..04443332210...
+..04433322110...
+..04343322cd0...
+..033332cdeec...
+..03332cdeeedc..
+...022cdeedddcb.
+....00bccdcccbba
+......aaaaaaaa..
+"""
+
+
+def sack(c, powder):
+    """The sack, with a powder (darkest to lightest, five colours) spilled in front of it."""
+    colours = dict(zip('01234', CLOTH)) | dict(zip('rs', STRING)) | dict(zip('abcde', powder))
+    c.paint({(x, y): colours[ch] for y, row in enumerate(SACK.split()) for x, ch in enumerate(row) if ch != '.'}, powder, outline=False)
+
+
+def flour(c):
+    sack(c, R('#8f8674', '#b9b1a0', '#d8d1c1', '#efeadd', '#ffffff'))
+
+
+ORDER = ['dough', 'flour']
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'out'
