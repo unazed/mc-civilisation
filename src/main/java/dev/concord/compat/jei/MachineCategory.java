@@ -86,7 +86,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
 
     private static String number(double v) {
         if (Math.abs(v - Math.round(v)) < 1e-9) return String.format(Locale.ROOT, "%,d", Math.round(v));
-        return v >= 100 ? String.format(Locale.ROOT, "%,.0f", v) : SubstanceCategory.figure(v);
+        return v >= 100 ? String.format(Locale.ROOT, "%,.0f", v) : dev.concord.client.Substances.figure(v);
     }
 
     /** So many of an item: "×3", or the chance of one a batch for less than one ("80%"). */
@@ -186,7 +186,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Page> {
 
     /** A share of a stream: "9%", "0.7%". */
     private static String share(double s) {
-        return SubstanceCategory.figure(Math.round(s * 1000) / 10.0) + "%";
+        return dev.concord.client.Substances.figure(Math.round(s * 1000) / 10.0) + "%";
     }
 
     /** A column's rows as drawn: each part, then what it carries under it, set in. */

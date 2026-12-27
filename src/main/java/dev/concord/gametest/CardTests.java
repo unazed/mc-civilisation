@@ -62,7 +62,9 @@ public final class CardTests {
         for (var e : dev.concord.sim.Index.SECTIONS.entrySet()) {
             if (!Language.getInstance().has("concord.journal.index." + e.getKey())) missing.add("concord.journal.index." + e.getKey());
             for (String key : e.getValue()) {
-                if (!found.contains(key)) missing.add("the index's " + key + " is no item's");
+                if (e.getKey().equals(dev.concord.sim.Index.FLUIDS)) {
+                    if (!Language.getInstance().has("concord.fluid." + key) && !Language.getInstance().has("concord.carried." + key)) missing.add("the index's " + key + " has no name");
+                } else if (!found.contains(key)) missing.add("the index's " + key + " is no item's");
                 for (String o : dev.concord.sim.Index.alongside(key)) if (dev.concord.sim.Index.section(o) == null) missing.add(key + " goes with " + o + ", which isn't in the index");
             }
         }

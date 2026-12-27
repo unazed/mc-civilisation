@@ -13,6 +13,8 @@ import java.util.Map;
 public final class Index {
     /** Only shown to operators: things there's no way to make. */
     public static final String CREATIVE = "creative";
+    /** The liquids and gases: by their ids, not a card's (client/Substances has their pages). Any more read from data come after. */
+    public static final String FLUIDS = "fluids";
     /** Headings, in order, and what's under each. */
     public static final Map<String, List<String>> SECTIONS = new LinkedHashMap<>();
     private static final Map<String, List<String>> ALONGSIDE = new LinkedHashMap<>();
@@ -31,11 +33,19 @@ public final class Index {
                 "crosshead_guide", "governor", "condenser", "condenser_water_box", "hotwell", "steam_trap"));
         SECTIONS.put("coal", List.of("clamp_stake", "kiln_crown", "kiln_vent", "beehive_oven", "beehive_door", "offtake", "heating_wall", "gas_outlet", "tar_tap", "gasholder", "gas_burner",
                 "tar_still", "still_worm", "still_receiver", "pitch_bay"));
+        SECTIONS.put(FLUIDS, List.of("water", "tar", "light_oil", "carbolic_oil", "creosote", "anthracene_oil", "air", "flue", "steam", "coal_gas", "wood_gas", "ammonia"));
         SECTIONS.put("tools", List.of("copper_pickaxe", "copper_axe", "copper_hoe", "bronze_pickaxe", "bronze_axe", "bronze_hoe"));
         SECTIONS.put("materials", List.of("flour", "dough", "salt", "ash", "coke", "pitch", "firebrick", "tin_concentrate", "copper_concentrate", "slag", "iron_bloom", "hot_iron_bloom",
                 "wrought_iron", "pig_iron", "lead_ingot", "tin_ingot", "copper_billet", "bronze_ingot", "bronze_billet"));
         SECTIONS.put(CREATIVE, List.of("test_engine", "test_load", "liquid_source", "liquid_sink", "gas_source", "gas_sink", "heat_source", "debug_tool"));
 
+        together("water", "well", "intake", "pump", "tank");
+        together("air", "blower");
+        together("flue", "firebox");
+        together("steam", "boiler", "engine_bed", "condenser", "steam_trap");
+        together("coal_gas", "offtake", "condenser", "gasholder", "heating_wall", "gas_burner");
+        together("tar", "tar_tap", "tar_still", "pitch_bay");
+        for (String cut : TarStill.CUTS) together(cut, "tar_still", "still_receiver");
         together("farm", "marking_tool", "channel", "soil_probe");
         together("forester_lodge", "marking_tool");
         together("stockpile", "granary", "barrel_stand");

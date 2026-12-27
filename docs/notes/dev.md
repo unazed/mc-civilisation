@@ -267,6 +267,8 @@ feature's finished, name its test for the owner to run there.
 - The journal's index (`sim/Index`, `client/IndexPage`; the owner's layout, 2026-12-27): everything with a card under a few headings,
   searched by name and by all that's said of it, and what goes with what (`Index.together`). Things not researched are grey with
   their tech, but read the same. The creative tools are only there for operators, and "How it's made" only where JEI has something that makes it (the owner, 2026-12-27). The journal's key over an item (any inventory, JEI's list) opens its page.
+- Liquids and gases are in the index too (`Index.FLUIDS`, by their ids), laid out as JEI's substance pages are (the owner, 2026-12-27): `client/Substances`
+  says what's on a page for both, from the simulation's own numbers, and doesn't touch JEI. Silt, smoke and volatiles have only JEI's page.
 - `CardTests` builds every item's card and fails on a block with no line, a word missing or something the index hasn't got (`-Ptests=everycard`; each card is in the debug log).
 
 ## The journal (`sim/Journal`, `settlement/Journals`, `client/JournalScreen`)

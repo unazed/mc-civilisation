@@ -107,7 +107,7 @@ public final class ConcordClient {
         }
     }
 
-    /** The journal's key over one of the mod's items, in any inventory or JEI's list: its page in the index. */
+    /** The journal's key over one of the mod's items, in any inventory or JEI's list, or a liquid or gas in JEI's: its page in the index. */
     private static void onContainerKey(net.neoforged.neoforge.client.event.ScreenEvent.KeyPressed.Pre event) {
         if (!OPEN_JOURNAL.matches(event.getKeyCode(), event.getScanCode())
                 || !(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) return;
@@ -116,11 +116,14 @@ public final class ConcordClient {
         var slot = screen.getSlotUnderMouse();
         var stack = slot != null ? slot.getItem() : RichText.jei() ? dev.concord.compat.jei.JeiLinks.hovered() : null;
         Minecraft mc = Minecraft.getInstance();
-        if (stack == null || stack.isEmpty() || mc.player == null || !IndexPage.has(stack.getItem())) return;
+        String fluid = slot == null && RichText.jei() ? dev.concord.compat.jei.JeiLinks.hoveredFluid() : null;
+        String thing = stack != null && !stack.isEmpty() && IndexPage.has(stack.getItem())
+                ? net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString() : IndexPage.hasFluid(fluid) ? IndexPage.FLUID + fluid : null;
+        if (thing == null || mc.player == null) return;
         event.setCanceled(true);
         mc.player.closeContainer();
         PacketDistributor.sendToServer(new dev.concord.network.JournalAskPayload(""));
-        mc.setScreen(new JournalScreen(stack.getItem()));
+        mc.setScreen(new JournalScreen(thing));
     }
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {

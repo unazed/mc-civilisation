@@ -29,7 +29,7 @@ import java.util.function.Supplier;
 
 /**
  * The journal's index (sim/Index; the owner's ask and layout, 2026-12-27): every block and item, searched by
- * its name and its words, beside the one picked: its card as its tooltip has it, more about it, what goes
+ * its name and its words, beside the one picked: its card as its tooltip has it (a liquid or gas: what JEI's page of it has, client/Substances), more about it, what goes
  * with it and the entries that speak of it. What isn't researched yet is grey and says its tech, but reads
  * the same: it's for planning ahead by.
  */
@@ -40,8 +40,19 @@ final class IndexPage implements Page {
     /** A link to a journal entry: this, its topic, a slash and its id. */
     private static final String ENTRY = "entry/";
 
-    /** Something in the index: its item, what its words are kept under, its heading, and all that's said of it (lower case). */
+    /** A link to a liquid or gas: this and its id. */
+    static final String FLUID = "fluid/";
+
+    /** Something in the index: its item (a liquid or gas: none, and its id's its key after FLUID), what its words are kept under, its heading, and all that's said of it (lower case). */
     private record Thing(Item item, ItemStack stack, String id, String key, String section, String name, String words) {
+        boolean fluid() {
+            return item == null;
+        }
+
+        Component shown() {
+            return fluid() ? Component.literal(name) : stack.getHoverName();
+        }
+
         String tech() {
             return Techs.unlocking(id).map(Techs.Tech::id).orElse("");
         }
@@ -51,6 +62,11 @@ final class IndexPage implements Page {
     private record Row(String section, Thing thing) {
     }
 
+    /** A slot of a substance's rows as drawn: where, and what's in it. */
+    private record Slot(Rect at, Object thing) {
+    }
+
+    private final List<Slot> slots = new ArrayList<>();
     private final Split split = new Split("journal:index", Split.Keep.LEFT, 150, 100, 140, 10);
     private final Folds folds = Folds.open();
     private final RichText text = new RichText();
@@ -69,6 +85,10 @@ final class IndexPage implements Page {
         this.researched = researched;
         for (var e : Index.SECTIONS.entrySet()) {
             if (!shown(e.getKey())) continue;
+            if (e.getKey().equals(Index.FLUIDS)) {
+                for (String id : fluids()) things.add(fluid(id));
+                continue;
+            }
             for (String key : e.getValue()) {
                 for (Item item : BuiltInRegistries.ITEM) {
                     Card c = Card.of(new ItemStack(item));
@@ -92,9 +112,39 @@ final class IndexPage implements Page {
         return section != null && shown(section);
     }
 
+    /** The liquids and gases with a page: the index's own, then any more there are. */
+    private static List<String> fluids() {
+        List<String> out = new ArrayList<>(Index.SECTIONS.get(Index.FLUIDS));
+        for (String id : Substances.fluids()) if (!out.contains(id) && dev.concord.liquid.Fluids.get(id) != null) out.add(id);
+        return out;
+    }
+
+    /** Whether a liquid or gas has a page. */
+    static boolean hasFluid(String id) {
+        return id != null && fluids().contains(id);
+    }
+
+    private static Thing fluid(String id) {
+        Substances.Substance s = new Substances.Substance(id, false);
+        String name = Substances.name(id).getString(), formula = Substances.formula(s);
+        StringBuilder words = new StringBuilder(name);
+        // Its formula as typed too: "H2O" for "H₂O".
+        if (formula != null) words.append('\n').append(formula).append('\n').append(java.text.Normalizer.normalize(formula, java.text.Normalizer.Form.NFKC));
+        for (Component c : Substances.lines(s)) words.append('\n').append(c.getString());
+        for (Substances.Row r : Substances.rows(s)) {
+            words.append('\n').append(r.label().getString());
+            for (Object o : r.things()) words.append(' ').append(name(o).getString());
+        }
+        return new Thing(null, ItemStack.EMPTY, FLUID + id, id, Index.FLUIDS, name, words.toString().toLowerCase(Locale.ROOT));
+    }
+
+    private static Component name(Object thing) {
+        return thing instanceof ItemStack stack ? stack.getHoverName() : Substances.name((String) thing);
+    }
+
     /** Whether there's any way to make the one picked, for the button under it. */
     private boolean made() {
-        return picked != null && !picked.section().equals(Index.CREATIVE) && RichText.made(picked.stack());
+        return picked != null && !picked.section().equals(Index.CREATIVE) && (picked.fluid() ? RichText.jei() && dev.concord.compat.jei.JeiLinks.made(picked.key()) : RichText.made(picked.stack()));
     }
 
     private static Thing thing(Item item, Card c, String section) {
@@ -115,9 +165,13 @@ final class IndexPage implements Page {
         scroll = 0;
     }
 
-    /** An item's id: its page, found and shown in the list. */
+    /** An item's id, or a liquid's or gas's after FLUID: its page, found and shown in the list. */
     @Override
     public void focus(String id) {
+        if (id.startsWith(FLUID)) {
+            for (Thing t : things) if (t.id().equals(id)) show(t);
+            return;
+        }
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
         Card c = Card.of(new ItemStack(item));
         if (c == null) return;
@@ -127,7 +181,10 @@ final class IndexPage implements Page {
             if (t.item() == item) found = t;
             else if (found == null && t.key().equals(key)) found = t;
         }
-        if (found == null) return;
+        if (found != null) show(found);
+    }
+
+    private void show(Thing found) {
         query = "";
         pick(found);
         folds.set(found.section(), true);
@@ -180,7 +237,10 @@ final class IndexPage implements Page {
         makes = made();
         if (!makes) return;
         Rect b = button(split.right(area));
-        ui.add(FlatButton.of(Component.translatable("concord.journal.index.made"), x -> RichText.recipe(picked.stack())).bounds(b.x(), b.y(), b.w(), b.h()).build());
+        ui.add(FlatButton.of(Component.translatable("concord.journal.index.made"), x -> {
+            if (picked.fluid()) dev.concord.compat.jei.JeiLinks.recipe(picked.key());
+            else RichText.recipe(picked.stack());
+        }).bounds(b.x(), b.y(), b.w(), b.h()).build());
     }
 
     @Override
@@ -208,9 +268,9 @@ final class IndexPage implements Page {
                     g.pose().pushPose();
                     g.pose().translate(r.x() + 6, y + 1, 0);
                     g.pose().scale(0.75f, 0.75f, 1);
-                    g.renderItem(t.stack(), 0, 0);
+                    icon(g, t, 0, 0);
                     g.pose().popPose();
-                    ui.text(g, t.stack().getHoverName(), r.x() + 21, y + 3, r.w() - 27, locked(t) ? DIM : WHITE);
+                    ui.text(g, t.shown(), r.x() + 21, y + 3, r.w() - 27, locked(t) ? DIM : WHITE);
                 }
             }
             y += ROW;
@@ -224,18 +284,23 @@ final class IndexPage implements Page {
         var font = ui.font();
         Thing t = picked;
         int x = r.x(), w = r.w() - 6, top = r.y() + 20, bottom = makes ? r.bottom() - 26 : r.bottom();
-        g.renderItem(t.stack(), x, r.y());
-        ui.text(g, t.stack().getHoverName(), x + 20, r.y() + 4, w - 20, GOLD);
-        if (card == null || cardWidth != w) {
+        icon(g, t, x, r.y());
+        ui.text(g, t.shown(), x + 20, r.y() + 4, w - 20, GOLD);
+        if (!t.fluid() && (card == null || cardWidth != w)) {
             card = new CardTooltip(Card.of(t.stack()), w);
             cardWidth = w;
         }
         g.enableScissor(x, top, r.right(), bottom);
         text.clear(top, bottom);
+        slots.clear();
         int y = top - scroll;
         if (locked(t)) y = text.lines(g, font, Component.translatable("concord.journal.locked", Component.translatable("concord.tech." + t.tech())), x, y, w, ORANGE) + 4;
-        card.draw(font, x, y, g);
-        y += card.getHeight() + 6;
+        if (t.fluid()) {
+            y = substance(g, ui, new Substances.Substance(t.key(), false), x, y, w, new Rect(x, top, w, bottom - top));
+        } else {
+            card.draw(font, x, y, g);
+            y += card.getHeight() + 6;
+        }
         String more = "concord.card." + t.key() + ".more";
         if (I18n.exists(more)) for (String para : RichText.raw(more).split("\n")) y = text.lines(g, font, RichText.rich(para), x, y, w, WHITE) + 5;
         y = links(g, ui, "concord.journal.index.also", alongside(t), x, y, w);
@@ -244,6 +309,78 @@ final class IndexPage implements Page {
         most = Math.max(0, y + scroll - bottom);
         scroll = Math.min(scroll, most);
         RichText.bar(g, r.right(), top, bottom, scroll, most);
+    }
+
+    private static void icon(GuiGraphics g, Thing t, int x, int y) {
+        icon(g, t.fluid() ? (Object) t.key() : t.stack(), x, y);
+    }
+
+    private static void icon(GuiGraphics g, Object thing, int x, int y) {
+        if (thing instanceof ItemStack stack) {
+            g.renderItem(stack, x, y);
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        Substances.icon(g, (String) thing);
+        g.pose().popPose();
+    }
+
+    /** A substance as JEI's page has it: its formula, what it's like, and rows of slots to click through (seen only within clip). */
+    private int substance(GuiGraphics g, UiContext ui, Substances.Substance s, int x, int y, int w, Rect clip) {
+        var font = ui.font();
+        String formula = Substances.formula(s);
+        if (formula != null) y = text.lines(g, font, Component.literal(formula), x, y, w, GOLD) + 2;
+        for (Component c : Substances.lines(s)) y = text.lines(g, font, c, x, y, w, WHITE);
+        y += 4;
+        List<Substances.Row> rows = Substances.rows(s);
+        int widest = 0;
+        for (Substances.Row row : rows) widest = Math.max(widest, font.width(row.label()));
+        int left = x + Math.min(widest + 6, w / 2);
+        for (Substances.Row row : rows) {
+            ui.text(g, row.label(), x, y + 5, left - x - 4, GREY);
+            int at = left;
+            for (int i = 0; i < row.things().size(); i++) {
+                Object thing = row.things().get(i);
+                String caption = row.caption(i);
+                int needs = 18 + (caption == null ? 0 : font.width(caption) + 6);
+                if (at > left && at + needs > x + w) {
+                    at = left;
+                    y += 18;
+                }
+                Rect slot = new Rect(at, y, 18, 18);
+                boolean over = clip.contains(ui.mouseX(), ui.mouseY()) && slot.contains(ui.mouseX(), ui.mouseY());
+                g.fill(at, y, at + 18, y + 18, 0x40FFFFFF);
+                g.fill(at + 1, y + 1, at + 17, y + 17, 0x80000000);
+                icon(g, thing, at + 1, y + 1);
+                if (over) {
+                    g.fill(at + 1, y + 1, at + 17, y + 17, 0x40FFFFFF);
+                    ui.tooltip(List.of(name(thing)));
+                }
+                if (caption != null) g.drawString(font, caption, at + 20, y + 5, WHITE);
+                slots.add(new Slot(slot, thing));
+                at += needs;
+            }
+            y += 19;
+        }
+        return y + 5;
+    }
+
+    /** Goes to what's in a slot: its page here, else JEI's. */
+    private void open(UiContext ui, Object thing) {
+        if (thing instanceof ItemStack stack) {
+            if (has(stack.getItem())) {
+                focus(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+                ui.rebuild();
+            } else {
+                RichText.recipe(stack);
+            }
+        } else if (hasFluid((String) thing)) {
+            focus(FLUID + thing);
+            ui.rebuild();
+        } else if (RichText.jei()) {
+            dev.concord.compat.jei.JeiLinks.page((String) thing);
+        }
     }
 
     private int links(GuiGraphics g, UiContext ui, String label, List<Component> to, int x, int y, int w) {
@@ -288,16 +425,21 @@ final class IndexPage implements Page {
             if (!split.dragging()) ui.rebuild();
             return true;
         }
+        Rect right = split.right(area);
+        if (right.contains(x, y) && y >= right.y() + 20 && !(makes && y >= right.bottom() - 26)) {
+            for (Slot s : slots) {
+                if (!s.at().contains(x, y)) continue;
+                open(ui, s.thing());
+                return true;
+            }
+        }
         String to = text.at(ui.font(), x, y);
         if (to != null && split.right(area).contains(x, y)) {
             if (to.startsWith(ENTRY)) {
                 String[] at = to.substring(ENTRY.length()).split("/");
                 ui.navigate(at[0], at[1]);
-            } else if (has(BuiltInRegistries.ITEM.get(ResourceLocation.parse(to)))) {
-                focus(to);
-                ui.rebuild();
             } else {
-                RichText.recipe(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(to))));
+                open(ui, to.startsWith(FLUID) ? to.substring(FLUID.length()) : new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(to))));
             }
             return true;
         }

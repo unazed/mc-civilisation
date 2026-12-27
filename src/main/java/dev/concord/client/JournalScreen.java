@@ -44,10 +44,10 @@ public class JournalScreen extends ShellScreen {
         super(Component.translatable("concord.journal"), lastPath == null ? Journal.TOPICS.get(0).id() : lastPath);
     }
 
-    /** Opened on an item's page of the index. */
-    public JournalScreen(net.minecraft.world.item.Item item) {
+    /** Opened on a page of the index: an item's id, or a liquid's or gas's after IndexPage.FLUID. */
+    public JournalScreen(String thing) {
         super(Component.translatable("concord.journal"), IndexPage.PATH);
-        page().focus(BuiltInRegistries.ITEM.getKey(item).toString());
+        page().focus(thing);
     }
 
     /** New word from the server: kept, and an open journal brought up to it. */
